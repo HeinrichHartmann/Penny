@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "Penny",
+  "project_id": "9176f2b6-79f3-463e-ad25-64e574d9c1eb"
+}
