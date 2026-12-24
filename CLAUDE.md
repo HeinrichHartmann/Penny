@@ -84,3 +84,5 @@ Tests use `tmp_path` fixtures - never touch real vault.
 - Full architecture: `agents/CONTEXT.md`
 - PR guidelines: `agents/WORKFLOW.md`
 - Design decisions: `ADR/` directory
+
+This project is managed via cl9 (agentic workflow federation); for details see @.cl9/AGENTS.md
