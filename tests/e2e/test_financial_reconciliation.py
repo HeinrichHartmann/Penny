@@ -120,6 +120,19 @@ def test_hand_calculated_totals_agree_with_the_row_table():
 # --- projection content -------------------------------------------------------------------
 
 
+def test_register_distinguishes_matched_and_default_bookings(golden):
+    rows = transactions(golden, "jan", "A", neutralize=False)["transactions"]
+    by_date = {row["booking_date"]: row for row in rows}
+    salary = by_date["2026-01-03"]
+    assert salary["classification_rule"] == "salary"
+    assert salary["merchant"] == "Employer"
+    assert "Salary January Ref. SAL-01/1" in salary["raw_description"]
+    other = by_date["2026-01-20"]
+    assert other["classification_rule"] == "(default)"
+    assert other["transaction_type"] == "Lastschrift / Belastung"
+    assert "Misc purchase Ref. MYS-0120/1" in other["raw_description"]
+
+
 def test_stored_rows_match_hand_table_exactly_once(golden):
     """Overlapping exports store each row once; classification matches the hand table."""
     state = capture_state(

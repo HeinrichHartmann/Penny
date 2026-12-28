@@ -1,6 +1,14 @@
 import { computed } from 'vue/dist/vue.esm-bundler.js';
 import { formatCurrency } from '../utils/format.js';
 
+const columns = [
+  ['booking_date', 'Date'],
+  ['booking', 'Booking'],
+  ['account', 'Account'],
+  ['category', 'Category'],
+  ['amount_cents', 'Amount'],
+];
+
 export const TransactionsList = {
   name: 'TransactionsList',
   props: {
@@ -31,6 +39,7 @@ export const TransactionsList = {
     const showPagination = computed(() => !props.limit && props.model.filteredTransactionCount > 0);
 
     return {
+      columns,
       formatCurrency,
       filteredTxns,
       filteredTotal,
@@ -60,32 +69,37 @@ export const TransactionsList = {
         <table>
           <thead>
             <tr>
-              <th class="sortable-th" @click="model.toggleTransactionSort('booking_date')">
-                Date<span class="sort-marker">{{ model.transactionSortMarker('booking_date') }}</span>
-              </th>
-              <th class="sortable-th" @click="model.toggleTransactionSort('account')">
-                Account<span class="sort-marker">{{ model.transactionSortMarker('account') }}</span>
-              </th>
-              <th class="sortable-th" @click="model.toggleTransactionSort('description')">
-                Description<span class="sort-marker">{{ model.transactionSortMarker('description') }}</span>
-              </th>
-              <th class="sortable-th" @click="model.toggleTransactionSort('category')">
-                Category<span class="sort-marker">{{ model.transactionSortMarker('category') }}</span>
-              </th>
-              <th class="sortable-th text-right" @click="model.toggleTransactionSort('amount_cents')">
-                Amount<span class="sort-marker">{{ model.transactionSortMarker('amount_cents') }}</span>
+              <th v-for="[key, label] in columns" :key="key" scope="col" class="sortable-th"
+                  :class="{ 'text-right': key === 'amount_cents' }"
+                  :aria-sort="model.transactionSortMarker(key) === '↑' ? 'ascending' : model.transactionSortMarker(key) ? 'descending' : null">
+                <button type="button" class="breadcrumb-link" @click="model.toggleTransactionSort(key)">
+                  {{ label }}<span class="sort-marker" aria-hidden="true">{{ model.transactionSortMarker(key) }}</span>
+                </button>
               </th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="tx in filteredTxns" :key="tx.fp">
               <td>{{ tx.booking_date }}</td>
+              <td class="desc-cell">
+                <details>
+                  <summary :title="tx.raw_description || tx.booking">
+                    <span>{{ tx.booking }}</span>
+                  </summary>
+                  <div v-if="tx.raw_description && tx.raw_description !== tx.booking" class="booking-text">
+                    <strong>{{ tx.entry_count > 1 ? 'Sample booking text' : 'Original booking text' }}</strong>
+                    <div>{{ tx.raw_description }}</div>
+                  </div>
+                  <div v-else-if="tx.secondaryPayee" class="booking-text">
+                    Payee: {{ tx.secondaryPayee }}
+                  </div>
+                </details>
+              </td>
               <td>
-                <button type="button" class="breadcrumb-link" @click="model.applyAccountFilter(tx.account_id)">
+                <button type="button" class="breadcrumb-link" :title="tx.account" @click="model.applyAccountFilter(tx.account_id)">
                   {{ tx.account }}{{ tx.subaccount ? '/' + tx.subaccount : '' }}
                 </button>
               </td>
-              <td class="desc-cell" :title="tx.raw_description || tx.description" style="font-size: 0.85rem;">{{ tx.raw_description || tx.description }}</td>
               <td>
                 <span class="category-entry">
                   <span class="cat-dot" :style="{ background: model.categoryColor(tx.category) || 'var(--muted)' }"></span>
@@ -95,7 +109,7 @@ export const TransactionsList = {
                 </span>
               </td>
               <td class="text-right" :class="{ 'income-color': tx.amount_cents > 0 }">
-                {{ formatCurrency(tx.amount_cents) }}
+                {{ tx.amount_cents > 0 ? '+' : '' }}{{ formatCurrency(tx.amount_cents) }}
               </td>
             </tr>
           </tbody>

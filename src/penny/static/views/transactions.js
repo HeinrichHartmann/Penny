@@ -4,6 +4,17 @@ import { formatCurrency, toMarkdownTable } from '../utils/format.js';
 
 const TRANSACTIONS_PER_PAGE = 30;
 
+const registerRow = (tx) => {
+  const merchant = tx.merchant?.trim();
+  const category = tx.category?.trim().toLowerCase();
+  const matched = tx.classification_rule && tx.classification_rule !== '(default)';
+  const payee = merchant && merchant !== tx.transaction_type && merchant.toLowerCase() !== 'unknown'
+    ? merchant : null;
+  const preferPayee = matched && category && category !== 'uncategorized' && payee;
+  const booking = preferPayee ? payee : tx.raw_description || merchant || tx.description || 'Unknown';
+  return { ...tx, booking, secondaryPayee: payee !== booking ? payee : null };
+};
+
 export const createTransactionsViewState = ({ transactions, initialPage }) => {
   const transactionsCopyLabel = ref('MD');
   const currentTransactionPage = ref(Math.max(1, parseInt(initialPage || '1', 10) || 1));
@@ -24,7 +35,7 @@ export const createTransactionsViewState = ({ transactions, initialPage }) => {
     currentTransactionPage.value = 1;
   };
 
-  const filteredTransactions = computed(() => transactions.value?.transactions || []);
+  const filteredTransactions = computed(() => (transactions.value?.transactions || []).map(registerRow));
 
   const sortedTransactions = computed(() => {
     const rows = [...filteredTransactions.value];

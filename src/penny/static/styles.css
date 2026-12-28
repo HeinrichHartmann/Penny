@@ -433,27 +433,26 @@ h3 { font-size: 1rem; font-weight: 600; }
 }
 
 .txn-table-wrap {
-  overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--panel);
 }
 
 .txn-table-wrap table {
-  min-width: 780px;
   margin: 0;
   table-layout: fixed;
 }
 
-.txn-table-wrap th:first-child { width: 114px; }
-.txn-table-wrap th:nth-child(2) { width: 155px; }
-.txn-table-wrap th:nth-child(4) { width: 206px; }
-.txn-table-wrap th:last-child { width: 144px; }
+.txn-table-wrap th:first-child { width: 108px; }
+.txn-table-wrap th:nth-child(3) { width: 17%; }
+.txn-table-wrap th:nth-child(4) { width: 20%; }
+.txn-table-wrap th:last-child { width: 156px; }
 
-.txn-table-wrap thead th {
+.txn-table-wrap thead {
   position: sticky;
   top: 0;
   background: var(--bg);
+  box-shadow: 0 1px var(--line);
   z-index: 1;
 }
 
@@ -542,9 +541,21 @@ tbody tr:hover {
 }
 
 tbody tr:last-child td { border-bottom: 0; }
-.txn-table-wrap td:first-child { color: var(--muted); }
-.txn-table-wrap td:last-child { font-weight: 550; }
-.txn-table-wrap td:nth-child(2) button { text-align: left; overflow-wrap: anywhere; }
+.txn-table-wrap tbody tr:is(:hover, :focus-within) { background: var(--hover); }
+.txn-table-wrap td { padding-block: 9px; vertical-align: top; line-height: 1.3rem; }
+.txn-table-wrap td:is(:first-child, :nth-child(3), :nth-child(4)) {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.txn-table-wrap td:last-child { font-weight: 600; font-variant-numeric: tabular-nums; }
+.txn-table-wrap td:nth-child(3) button {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.txn-table-wrap td button:hover { text-decoration: underline; }
 
 .text-right {
   font-family: var(--font-figures);
@@ -888,13 +899,39 @@ tbody tr:last-child td { border-bottom: 0; }
 
 /* ── Cell Styles ───────────────────────────────────────────────────────────── */
 
-.desc-cell {
-  max-width: 400px;
+.desc-cell summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 550;
+  cursor: pointer;
+  list-style: none;
+}
+
+.desc-cell summary::-webkit-details-marker { display: none; }
+.desc-cell summary::before {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border: solid var(--muted);
+  border-width: 1px 1px 0 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.desc-cell details[open] summary::before { transform: translateY(-3px) rotate(135deg); }
+.desc-cell details:not([open]) summary span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.78rem;
-  color: var(--ink);
+}
+.desc-cell details[open] summary span, .booking-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.booking-text {
+  margin: 4px 0 2px 14px;
+  font-size: 0.8rem;
+  color: var(--muted);
 }
 
 .truncate-cell {
@@ -1097,10 +1134,10 @@ tbody tr:last-child td { border-bottom: 0; }
   .txn-table-wrap thead tr { display: flex; flex-wrap: wrap; background: var(--bg); }
   .txn-table-wrap thead .sortable-th { width: auto; padding: 6px; font-size: 0.75rem; }
   .sort-marker:empty { display: none; }
-  .txn-table-wrap tbody tr { grid-template-columns: minmax(0, 1fr) auto; }
+  .txn-table-wrap tbody tr { grid-template-columns: minmax(0, 1fr) minmax(0, max-content); }
   .txn-table-wrap td:first-child { grid-area: 2 / 1; font-size: 0.78rem; }
-  .txn-table-wrap td:nth-child(2) { grid-area: 2 / 2; color: var(--muted); font-size: 0.78rem; }
-  .txn-table-wrap td:nth-child(3) { grid-area: 1 / 1; font-weight: 550; }
+  .txn-table-wrap td:nth-child(2) { grid-area: 1 / 1; }
+  .txn-table-wrap td:nth-child(3) { grid-area: 2 / 2; max-width: 42vw; justify-self: end; }
   .txn-table-wrap td:nth-child(4) { grid-area: 3 / 1 / 4 / -1; }
   .txn-table-wrap td:last-child { grid-area: 1 / 2; }
 }
@@ -1122,8 +1159,8 @@ tbody tr:last-child td { border-bottom: 0; }
   .summary-card { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; }
   .summary-card .value { margin: 0; font-size: 1.05rem; }
   .summary-card .sub { width: 100%; }
-  .txn-header-bar { gap: 4px; }
-  .txn-header-total { margin-left: 0; min-width: 0; }
+  .txn-header-bar { gap: 4px 12px; }
+  .txn-header-total { min-width: 0; }
 }
 
 .check-group label {

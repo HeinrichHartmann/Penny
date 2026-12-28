@@ -62,7 +62,9 @@ test('demo import journey keeps core views populated', async ({ page }) => {
   await expect.soft(page.locator('tbody tr').first()).toBeVisible({ timeout: uiTimeoutMs });
   await expect.soft(page.getByText('Showing 1-24 of 24')).toBeVisible({ timeout: uiTimeoutMs });
   await expect.soft(page.locator('tbody tr').nth(9)).toContainText('2023-06-29', { timeout: uiTimeoutMs });
-  await expect.soft(page.locator('tbody tr').nth(9).locator('td').nth(2)).toContainText('Sparen', { timeout: uiTimeoutMs });
+  const booking = page.locator('tbody tr').nth(9).locator('.desc-cell');
+  await booking.locator('summary').click();
+  await expect(booking).toContainText('Sparen');
 
   await page.getByRole('button', { name: 'Report' }).click();
   await expect(page.getByRole('heading', { name: 'Report', exact: true })).toBeVisible();
@@ -109,12 +111,52 @@ test('transaction count and total cover all matches on every page', async ({ pag
   }));
   await page.goto('/?view=transactions');
   const panel = page.locator('.transactions-panel');
+  await panel.locator('tbody tr').nth(17).scrollIntoViewIfNeeded();
+  await expect(panel.locator('thead')).toBeInViewport();
   for (const range of ['1-30', '31-31']) {
     await expect(panel.locator('.txn-footer-summary')).toHaveText(`Showing ${range} of 31`);
     await expect(panel.locator('.txn-header')).toContainText('31 transactions');
     await expect(panel.locator('.txn-total')).toHaveText(/Total:\s*-31,00\s*€/);
     if (range === '1-30') await panel.getByRole('button', { name: 'Next' }).click();
   }
+});
+
+test('booking labels preserve bank text and expand on narrow screens', async ({ page }) => {
+  const merchant = 'Long merchant '.repeat(12).trim();
+  const original = `Original booking ${'1234567890'.repeat(12)} REF-42`;
+  const transactions = [
+    { merchant, raw_description: original, amount_cents: 123456789 },
+    { merchant: 'Zed', raw_description: 'ATM withdrawal', classification_rule: '(default)' },
+    { merchant: 'Card', raw_description: 'Card reference 21', category: 'uncategorized' },
+    { merchant: 'Debit', raw_description: 'Bank debit', transaction_type: 'Debit' },
+    { merchant: 'Unknown', raw_description: 'Invoice 65' },
+  ].map((tx, index) => ({
+    fp: String(index), booking_date: '2024-03-01', amount_cents: -1234,
+    category: 'Other', classification_rule: 'matched', account: 'Checking', ...tx,
+  }));
+  await page.route('**/api/transactions?*', route => route.fulfill({
+    json: { transactions, count: 5, total_cents: 123451853 },
+  }));
+  await page.goto('/?view=transactions');
+  const table = page.locator('.txn-table-wrap');
+  const labels = table.locator('summary');
+  await expect(labels).toHaveText([merchant, 'ATM withdrawal', 'Card reference 21', 'Bank debit', 'Invoice 65']);
+  const amounts = table.locator('tbody td:last-child');
+  await expect(amounts.first()).toHaveText('+1.234.567,89 €');
+  await expect(amounts.nth(1)).toHaveText('-12,34 €');
+  await labels.first().press('Enter');
+  const source = table.getByText(original, { exact: true });
+  await expect(source).toBeVisible();
+  await labels.first().press('Enter');
+  await expect(source).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await labels.first().click();
+  await expect(source).toBeVisible();
+  expect(await table.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await table.getByRole('button', { name: 'Booking' }).click();
+  await expect(labels.first()).toHaveText('ATM withdrawal');
+  await labels.first().click();
+  await expect(table.getByText('Payee: Zed')).toBeVisible();
 });
 
 test('mixed uploads show every outcome and refresh history after failures', async ({ page }) => {

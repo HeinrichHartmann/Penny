@@ -657,7 +657,9 @@ async def transactions(
             "subaccount": tx.subaccount_type or "",
             "description": tx.payee,
             "merchant": tx.payee or "",
+            "transaction_type": tx.transaction_type,
             "category": tx.category or "uncategorized",
+            "classification_rule": tx.classification_rule,
             "amount_cents": tx.amount_cents,
             "raw_description": tx.raw_buchungstext or "",
             "entry_count": tx.entry_count,  # For UI badge on grouped entries
