@@ -1,0 +1,70 @@
+{
+  "_comment": "Hand-calculated integer cents. Derivations in README.md. Never regenerate from Penny output.",
+  "accounts": {"A": "comdirect/1000000001", "B": "sparkasse/20000002"},
+  "periods": {
+    "jan": ["2026-01-01", "2026-01-31"],
+    "feb": ["2026-02-01", "2026-02-28"],
+    "both": ["2026-01-01", "2026-02-28"]
+  },
+  "rows": [
+    ["a01", "A", "2026-01-03", 250000, "income/salary"],
+    ["a02", "A", "2026-01-05", -90000, "housing/rent"],
+    ["a03", "A", "2026-01-10", -4500, "food/groceries"],
+    ["a04", "A", "2026-01-17", -3200, "food/groceries"],
+    ["a05", "A", "2026-01-20", -1500, "uncategorized"],
+    ["a06", "A", "2026-01-28", -5000, "transfer/internal"],
+    ["a07", "A", "2026-01-31", -4500, "food/groceries"],
+    ["a08", "A", "2026-02-01", -3000, "fitness/gym"],
+    ["a09", "A", "2026-02-03", 250000, "income/salary"],
+    ["a10", "A", "2026-02-05", -90000, "housing/rent"],
+    ["a11", "A", "2026-02-07", 1200, "food/groceries"],
+    ["a12", "A", "2026-02-14", -2000, "uncategorized"],
+    ["b01", "B", "2026-01-02", 80000, "income/freelance"],
+    ["b02", "B", "2026-01-12", -2999, "utilities/phone"],
+    ["b03", "B", "2026-01-29", 5000, "transfer/internal"],
+    ["b04", "B", "2026-01-30", -7500, "insurance/general"],
+    ["b05", "B", "2026-02-12", -2999, "utilities/phone"],
+    ["b06", "B", "2026-02-20", 60000, "income/freelance"],
+    ["b07", "B", "2026-02-25", -999, "uncategorized"]
+  ],
+  "raw": {
+    "jan":  {"AB": {"income": [335000, 3], "expense": [-119199, 8], "net": 215801},
+             "A":  {"income": [250000, 1], "expense": [-108700, 6], "net": 141300},
+             "B":  {"income": [85000, 2],  "expense": [-10499, 2],  "net": 74501}},
+    "feb":  {"AB": {"income": [311200, 3], "expense": [-98998, 5],  "net": 212202},
+             "A":  {"income": [251200, 2], "expense": [-95000, 3],  "net": 156200},
+             "B":  {"income": [60000, 1],  "expense": [-3998, 2],   "net": 56002}},
+    "both": {"AB": {"income": [646200, 6], "expense": [-218197, 13], "net": 428003},
+             "A":  {"income": [501200, 3], "expense": [-203700, 9],  "net": 297500},
+             "B":  {"income": [145000, 3], "expense": [-14497, 4],   "net": 130503}}
+  },
+  "neutralized": {
+    "jan":  {"AB": {"income": [330000, 2], "expense": [-114199, 7], "net": 215801},
+             "A":  {"income": [250000, 1], "expense": [-108700, 6], "net": 141300},
+             "B":  {"income": [85000, 2],  "expense": [-10499, 2],  "net": 74501}},
+    "feb":  {"AB": {"income": [311200, 3], "expense": [-98998, 5],  "net": 212202}},
+    "both": {"AB": {"income": [641200, 5], "expense": [-213197, 12], "net": 428003}}
+  },
+  "pivot_neutralized_depth1": {
+    "jan_expense_AB": {"housing": 90000, "food": 12200, "insurance": 7500, "utilities": 2999, "uncategorized": 1500},
+    "jan_income_AB": {"income": 330000},
+    "feb_expense_AB": {"housing": 90000, "fitness": 3000, "uncategorized": 2999, "utilities": 2999},
+    "feb_income_AB": {"income": 310000, "food": 1200}
+  },
+  "pivot_raw_depth1": {
+    "jan_expense_AB": {"housing": 90000, "food": 12200, "insurance": 7500, "utilities": 2999, "uncategorized": 1500, "transfer": 5000}
+  },
+  "filters": {
+    "jan_category_food_AB_net": -12200,
+    "feb_category_food_AB_net": 1200,
+    "jan_search_grocery_AB_net": -12200,
+    "jan_transfer_A_raw": -5000,
+    "jan_transfer_B_raw": 5000
+  },
+  "balances": {
+    "A": {"opening": ["2025-12-31", 100000], "recorded_closing": ["2026-02-14", 397450],
+          "projected_closing": 397500, "discrepancy_cents": 50},
+    "B": {"opening": ["2025-12-31", 50000], "recorded_closing": ["2026-02-25", 180503],
+          "projected_closing": 180503, "discrepancy_cents": 0}
+  }
+}

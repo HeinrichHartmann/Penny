@@ -32,6 +32,7 @@ class IngestResult:
     transactions_total: int
     sections: dict[str, int]
     balance_snapshots_stored: int = 0
+    sequence: int = 0  # ledger sequence of the applied entry
 
 
 def compute_entry_hash(contents: Mapping[str, bytes]) -> str:
@@ -200,6 +201,7 @@ def apply_ingest(
         transactions_total=len(all_transactions),
         sections=dict(section_counts),
         balance_snapshots_stored=balance_snapshots_stored,
+        sequence=entry.sequence,
     )
 
 

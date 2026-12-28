@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from penny.db import connect
-from penny.sql import check_import_hash_sql, insert_import_hash_sql
+from penny.sql import check_import_hash_sql
 from penny.vault.apply import IngestResult, apply_ingest, compute_entry_hash
 from penny.vault.config import VaultConfig
 from penny.vault.ledger import Ledger, LedgerEntry
@@ -45,15 +45,106 @@ def _check_duplicate_import(content_hash: str) -> int | None:
         conn.close()
 
 
-def _store_import_hash(content_hash: str, sequence: int) -> None:
-    """Store content hash for deduplication."""
-    conn = connect()
+class InvalidStatementError(ValueError):
+    """The statement cannot be parsed. Nothing was published."""
+
+
+class CommittedImportError(RuntimeError):
+    """An import was published to the ledger but a later step failed.
+
+    The entry is safe: retrying the same upload finishes it by sequence, and a
+    restart (replay) applies it. Nothing is appended a second time.
+    """
+
+    def __init__(self, sequence: int, step: str, cause: Exception):
+        self.sequence = sequence
+        self.step = step
+        self.cause = cause
+        super().__init__(f"Import committed as entry #{sequence}, but {step} failed: {cause}")
+
+
+def _validate_statement(parser, source) -> None:
+    """Parse before publishing, so an unusable file never becomes a ledger entry."""
     try:
-        timestamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-        conn.execute(insert_import_hash_sql(), (content_hash, sequence, timestamp))
-        conn.commit()
-    finally:
-        conn.close()
+        detection = parser.detect(source)
+        if not detection.bank_account_number:
+            raise ValueError("no bank account number detected")
+        parser.parse(source, account_id=0)
+        parser.extract_balances(source)
+    except Exception as exc:
+        raise InvalidStatementError(f"Cannot parse {source.filename}: {exc}") from exc
+
+
+def _find_committed_entry(ledger: Ledger, content_hash: str) -> LedgerEntry | None:
+    """An enabled entry published with this content that is missing from the projection."""
+    for entry in ledger.read_entries():
+        if (
+            entry.entry_type == "ingest"
+            and entry.enabled
+            and entry.record.get("content_hash") == content_hash
+        ):
+            return entry
+    return None
+
+
+def _apply_committed(entry: LedgerEntry, config: VaultConfig) -> IngestResult:
+    try:
+        result = apply_ingest(entry, config)
+    except Exception as exc:
+        raise CommittedImportError(entry.sequence, "projection", exc) from exc
+    result.sequence = entry.sequence
+    return result
+
+
+def _publish(
+    config: VaultConfig,
+    ledger: Ledger,
+    parser,
+    files: dict[str, bytes],
+    content_hash: str,
+) -> IngestResult:
+    """Archive the files, append the ledger entry and apply it.
+
+    Failures before the ledger append leave nothing behind. A retry of content that
+    is already published but not in the duplicate index (the apply failed) finishes
+    that entry instead of appending another.
+    """
+    existing = _find_committed_entry(ledger, content_hash)
+    if existing is not None:
+        return _apply_committed(existing, config)
+
+    sequence = ledger.next_sequence()
+    timestamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    tx_dir = config.path / "transactions"
+    tx_dir.mkdir(parents=True, exist_ok=True)
+
+    entry = LedgerEntry(
+        sequence=sequence,
+        entry_type="ingest",
+        enabled=True,
+        timestamp=timestamp,
+        record={
+            "csv_files": list(files),
+            "parser": parser.bank,
+            "parser_version": f"{parser.bank}@1",
+            "app_version": APP_VERSION,
+            "content_hash": content_hash,
+        },
+    )
+
+    written = []
+    try:
+        for filename, content in files.items():
+            path = tx_dir / f"PI{sequence:04d}_{filename}"
+            path.write_bytes(content)
+            written.append(path)
+        ledger.append_entry(entry)
+    except BaseException:
+        for path in written:
+            path.unlink(missing_ok=True)
+        raise
+
+    return _apply_committed(entry, config)
 
 
 @dataclass
@@ -110,43 +201,8 @@ def ingest_csv(
     except DetectionError:
         raise
 
-    # Get sequence and timestamp
-    sequence = ledger.next_sequence()
-    timestamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-    # Ensure transactions directory exists
-    tx_dir = config.path / "transactions"
-    tx_dir.mkdir(parents=True, exist_ok=True)
-
-    # Write CSV file with PI prefix (e.g., PI0001_original.csv)
-    prefixed_filename = f"PI{sequence:04d}_{source.filename}"
-    csv_path = tx_dir / prefixed_filename
-    csv_path.write_bytes(source.raw_bytes)
-
-    # Create ledger entry (record contains all manifest data)
-    entry = LedgerEntry(
-        sequence=sequence,
-        entry_type="ingest",
-        enabled=True,
-        timestamp=timestamp,
-        record={
-            "csv_files": [source.filename],
-            "parser": parser.bank,
-            "parser_version": f"{parser.bank}@1",
-            "app_version": APP_VERSION,
-        },
-    )
-
-    # Append to history.tsv
-    ledger.append_entry(entry)
-
-    # Store content hash for deduplication
-    _store_import_hash(content_hash, sequence)
-
-    # Apply the entry (parse and store)
-    result = apply_ingest(entry, config)
-
-    return result
+    _validate_statement(parser, source)
+    return _publish(config, ledger, parser, {source.filename: source.raw_bytes}, content_hash)
 
 
 def ingest_csv_files(
@@ -203,41 +259,6 @@ def ingest_csv_files(
     if existing_sequence is not None:
         raise DuplicateImportError(content_hash, existing_sequence)
 
-    # Get sequence and timestamp
-    sequence = ledger.next_sequence()
-    timestamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-    # Ensure transactions directory exists
-    tx_dir = config.path / "transactions"
-    tx_dir.mkdir(parents=True, exist_ok=True)
-
-    # Write CSV files with PI prefix (e.g., PI0001_original.csv)
-    for filename, content_bytes in content_dict.items():
-        prefixed_filename = f"PI{sequence:04d}_{filename}"
-        csv_path = tx_dir / prefixed_filename
-        csv_path.write_bytes(content_bytes)
-
-    # Create ledger entry (record contains all manifest data)
-    entry = LedgerEntry(
-        sequence=sequence,
-        entry_type="ingest",
-        enabled=True,
-        timestamp=timestamp,
-        record={
-            "csv_files": filenames,
-            "parser": parser.bank,
-            "parser_version": f"{parser.bank}@1",
-            "app_version": APP_VERSION,
-        },
-    )
-
-    # Append to history.tsv
-    ledger.append_entry(entry)
-
-    # Store content hash for deduplication
-    _store_import_hash(content_hash, sequence)
-
-    # Apply the entry
-    result = apply_ingest(entry, config)
-
-    return result
+    for filename, content in files:
+        _validate_statement(parser, CsvSource.from_content(filename, content))
+    return _publish(config, ledger, parser, content_dict, content_hash)

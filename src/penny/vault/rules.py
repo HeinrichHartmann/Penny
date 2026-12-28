@@ -2,8 +2,28 @@
 
 from __future__ import annotations
 
+import tempfile
+from pathlib import Path
+
 from penny.vault.config import VaultConfig
 from penny.vault.rules_store import save_rules_snapshot
+
+
+class InvalidRulesError(ValueError):
+    """The candidate rules cannot be loaded. Nothing was published."""
+
+
+def validate_rules_content(content: str) -> None:
+    """Load a candidate rules module in isolation, before it can become active."""
+    from penny.classify.engine import load_rules_config
+
+    with tempfile.TemporaryDirectory(prefix="penny-rules-candidate-") as directory:
+        path = Path(directory) / "candidate_rules.py"
+        path.write_text(content, encoding="utf-8")
+        try:
+            load_rules_config(path)
+        except (Exception, SystemExit) as exc:
+            raise InvalidRulesError(f"Invalid rules: {exc}") from exc
 
 
 def update_rules(content: str, config: VaultConfig | None = None) -> str:
@@ -17,6 +37,9 @@ def update_rules(content: str, config: VaultConfig | None = None) -> str:
         Path to saved rules file
     """
     cfg = config or VaultConfig()
+
+    # Only loadable rules may be published; the previous snapshot stays active otherwise
+    validate_rules_content(content)
 
     # Save the rules snapshot (this also writes to the ledger)
     rules_path = save_rules_snapshot(content, cfg)

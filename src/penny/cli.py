@@ -44,7 +44,7 @@ from penny.vault import (
 from penny.vault import (
     ingest_csv as ingest_vault_csv,
 )
-from penny.vault.ingest import DuplicateImportError
+from penny.vault.ingest import CommittedImportError, DuplicateImportError
 from penny.vault.ledger import Ledger
 
 
@@ -533,12 +533,15 @@ def import_csv(csv_file: Path, csv_type: str | None, dry_run: bool):
         raise click.ClickException(
             f"Duplicate: This CSV was already imported (entry #{exc.existing_sequence})"
         ) from exc
+    except CommittedImportError as exc:
+        raise click.ClickException(f"{exc} Run the same import again to finish it.") from exc
 
     try:
         run_stored_rules(ensure_rules=True, include_hidden=True)
     except Exception as exc:
         raise click.ClickException(
-            f"Import stored transactions, but rules evaluation failed: {exc}"
+            f"Import stored transactions as entry #{result.sequence}, "
+            f"but rules evaluation failed: {exc}"
         ) from exc
 
     click.echo(f"Detected: {result.parser_name}")

@@ -1,0 +1,11 @@
+;
+"Umsätze Girokonto";"Zeitraum: 01.01.2026 - 28.02.2026";
+
+"Buchungstag";"Wertstellung (Valuta)";"Vorgang";"Buchungstext";"Umsatz in EUR";
+"03.01.2026";"03.01.2026";"Gutschrift";"Auftraggeber: Employer Buchungstext: Salary January Ref. SAL-01/1";"2500,00";
+"05.01.2026";"05.01.2026";"Lastschrift / Belastung";"Auftraggeber: Landlord Buchungstext: Rent January Ref. RENT-01/1";"-900,00";
+"10.01.2026";"10.01.2026";"Lastschrift / Belastung";"Auftraggeber: Grocery Market Buchungstext: Weekly shop Ref. GRO-0110/1";"-45,00";
+"17.01.2026";"17.01.2026";"Lastschrift / Belastung";"Auftraggeber: Grocery Market Buchungstext: Weekly shop Ref. GRO-0117/1";"-32,00";
+"20.01.2026";"20.01.2026";"Lastschrift / Belastung";"Auftraggeber: Mystery Shop Buchungstext: Misc purchase Ref. MYS-0120/1";"-15,00";
+"28.01.2026";"28.01.2026";"Lastschrift / Belastung";"Auftraggeber: Own Account Buchungstext: Umbuchung to savings Ref. XFER-1/1";"-50,00";
+"31.01.2026";"31.01.2026";"Lastschrift / Belastung";"Auftraggeber: Grocery Market Buchungstext: Weekly shop Ref. GRO-0131/1";"-45,00";

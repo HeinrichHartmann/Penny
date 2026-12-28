@@ -36,14 +36,19 @@ Phase 3 follow-up (P0 review): tests/e2e/test_hash_and_revival_regressions.py ad
 
 ## 4. Financial reconciliation (penny-qzg, independent)
 
-- [ ] 4.1 Check in synthetic statements, rules, snapshots, hand calculations and expected integer cents under `tests/fixtures/golden/`.
-- [ ] 4.2 Check raw and neutralized account scopes, filtered totals, period boundaries, pivot partitions and balance discrepancies.
+- [x] 4.1 Check in synthetic statements, rules, snapshots, hand calculations and expected integer cents under `tests/fixtures/golden/`.
+- [x] 4.2 Check raw and neutralized account scopes, filtered totals, period boundaries, pivot partitions and balance discrepancies.
+
+Phase 4 result: golden dataset under tests/fixtures/golden/ (README with derivations, expected.json typed by hand), 55 checks in tests/e2e/test_financial_reconciliation.py. One real defect found and fixed: import and replay classified but never re-linked transfers, so a rebuilt vault reported different neutralized totals (`run_stored_rules` now runs the full pipeline). Cross-endpoint single-account neutralization agrees (summary, list, pivots).
 
 ## 5. Failure recovery (penny-qi6, requires penny-2ib)
 
-- [ ] 5.1 Inject pre-commit validation and write failures, invalid rules and errors after ledger publication. Check caller-visible outcomes.
-- [ ] 5.2 Exercise interrupted projection replacement and restart using real temporary files. Verify safe retries and last-good state.
-- [ ] 5.3 Correct any broken recovery paths and demonstrate exact-once outcomes after repeated retries.
+- [x] 5.1 Inject pre-commit validation and write failures, invalid rules and errors after ledger publication. Check caller-visible outcomes.
+- [x] 5.2 Exercise interrupted projection replacement and restart using real temporary files. Verify safe retries and last-good state.
+- [x] 5.3 Correct any broken recovery paths and demonstrate exact-once outcomes after repeated retries.
+
+Phase 5 result: tests/e2e/test_vault_recovery.py (9 tests, real files, faults via permissions, corrupted archives and a failing replacement). Baseline had 7 failures; two scenarios (mid-replay failure, replacement failure) were already survivable thanks to staged_projection in eb23e86 and stay as regression controls. Fixes: candidate rules are loaded in isolation before publication (`InvalidRulesError`, HTTP 400); statements are parsed before publication (`InvalidStatementError`); archive files are removed when publication fails; the duplicate hash is stored only by apply, never before it; a committed-but-unapplied entry is finished on retry by `content_hash` instead of appending again (`CommittedImportError`, HTTP 500 with X-Penny-Committed-Sequence and X-Penny-Failed-Step headers, and the entry number in the message); `IngestResult.sequence`.
+Test harness: tests/conftest.py sandboxes PENNY_VAULT_DIR/PENNY_DATA_DIR for the whole session after a `monkeypatch.undo()` in one of my tests briefly pointed two runs at the default vault (database mtime unchanged, no writes).
 
 ## 6. Stateful testing (penny-goy, requires penny-l3x and penny-qzg)
 

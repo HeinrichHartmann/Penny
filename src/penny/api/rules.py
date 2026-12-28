@@ -13,7 +13,7 @@ from penny.classify.engine import LoadedRulesConfig
 from penny.classify.pipeline import run_full_classification
 from penny.transactions import list_transactions
 from penny.vault import ensure_rules_snapshot
-from penny.vault.rules import update_rules_and_apply
+from penny.vault.rules import InvalidRulesError, update_rules_and_apply
 
 router = APIRouter(prefix="/api/rules", tags=["rules"])
 
@@ -158,6 +158,8 @@ async def save_rules(update: RulesUpdate):
     """Save rules, apply them synchronously, and return when projection is updated."""
     try:
         rules_path = update_rules_and_apply(update.content)
+    except InvalidRulesError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to save rules file: {e}") from e
 

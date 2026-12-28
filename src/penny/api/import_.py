@@ -8,7 +8,7 @@ from penny.ingest import DetectionError
 from penny.runtime_rules import run_stored_rules
 from penny.vault import IngestRequest, ingest_csv
 from penny.vault.config import VaultConfig
-from penny.vault.ingest import DuplicateImportError
+from penny.vault.ingest import CommittedImportError, DuplicateImportError
 from penny.vault.ledger import Ledger
 
 router = APIRouter(prefix="/api", tags=["import"])
@@ -20,6 +20,11 @@ def _auto_run_classification() -> None:
     This is called after transactions are stored to immediately classify them.
     """
     run_stored_rules(ensure_rules=True, include_hidden=True)
+
+
+def _committed_headers(sequence: int, step: str) -> dict[str, str]:
+    """Machine-readable outcome of an import that was published before it failed."""
+    return {"X-Penny-Committed-Sequence": str(sequence), "X-Penny-Failed-Step": step}
 
 
 @router.post("/import")
@@ -65,6 +70,13 @@ async def _import_csv(filename: str, content_bytes: bytes):
             status_code=400,
             detail=f"Could not detect CSV format: {e}",
         ) from e
+    except CommittedImportError as e:
+        # Published but not applied: say which entry and step, and that a retry finishes it.
+        raise HTTPException(
+            status_code=500,
+            detail=f"{e} Retry the same upload to finish it.",
+            headers=_committed_headers(e.sequence, e.step),
+        ) from e
     except Exception as e:
         raise HTTPException(
             status_code=400,
@@ -76,7 +88,11 @@ async def _import_csv(filename: str, content_bytes: bytes):
     except Exception as e:
         raise HTTPException(
             status_code=500,
-            detail=f"Import stored transactions, but rules evaluation failed: {e}",
+            detail=(
+                f"Import stored transactions as entry #{result.sequence}, "
+                f"but rules evaluation failed: {e}"
+            ),
+            headers=_committed_headers(result.sequence, "classification"),
         ) from e
 
     return {

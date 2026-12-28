@@ -1,0 +1,5 @@
+"Auftragskonto";"Buchungstag";"Valutadatum";"Buchungstext";"Verwendungszweck";"Glaeubiger ID";"Mandatsreferenz";"Kundenreferenz (End-to-End)";"Sammlerreferenz";"Lastschrift Ursprungsbetrag";"Auslagenersatz Ruecklastschrift";"Beguenstigter/Zahlungspflichtiger";"Kontonummer/IBAN";"BIC (SWIFT-Code)";"Betrag";"Waehrung";"Info"
+"DE89370400440532013000";"02.01.26";"02.01.26";"GUTSCHRIFT UEBERWEISUNG";"Invoice 001";"";"";"INV-001";"";"";"";"Freelance Client";"";"";"800,00";"EUR";"Umsatz gebucht"
+"DE89370400440532013000";"12.01.26";"12.01.26";"LASTSCHRIFT";"Phone January";"";"";"PHONE-01";"";"";"";"Phone Provider";"";"";"-29,99";"EUR";"Umsatz gebucht"
+"DE89370400440532013000";"29.01.26";"29.01.26";"GUTSCHRIFT UEBERWEISUNG";"Umbuchung from checking";"";"";"XFER-1";"";"";"";"Own Account";"";"";"50,00";"EUR";"Umsatz gebucht"
+"DE89370400440532013000";"30.01.26";"30.01.26";"LASTSCHRIFT";"Insurance premium";"";"";"INS-01";"";"";"";"Insurance Co";"";"";"-75,00";"EUR";"Umsatz gebucht"

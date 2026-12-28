@@ -1,0 +1,5 @@
+"Auftragskonto";"Buchungstag";"Valutadatum";"Buchungstext";"Verwendungszweck";"Glaeubiger ID";"Mandatsreferenz";"Kundenreferenz (End-to-End)";"Sammlerreferenz";"Lastschrift Ursprungsbetrag";"Auslagenersatz Ruecklastschrift";"Beguenstigter/Zahlungspflichtiger";"Kontonummer/IBAN";"BIC (SWIFT-Code)";"Betrag";"Waehrung";"Info"
+"DE89370400440532013000";"30.01.26";"30.01.26";"LASTSCHRIFT";"Insurance premium";"";"";"INS-01";"";"";"";"Insurance Co";"";"";"-75,00";"EUR";"Umsatz gebucht"
+"DE89370400440532013000";"12.02.26";"12.02.26";"LASTSCHRIFT";"Phone February";"";"";"PHONE-02";"";"";"";"Phone Provider";"";"";"-29,99";"EUR";"Umsatz gebucht"
+"DE89370400440532013000";"20.02.26";"20.02.26";"GUTSCHRIFT UEBERWEISUNG";"Invoice 002";"";"";"INV-002";"";"";"";"Freelance Client";"";"";"600,00";"EUR";"Umsatz gebucht"
+"DE89370400440532013000";"25.02.26";"25.02.26";"KARTENZAHLUNG";"Misc purchase";"";"";"MYS-B-0225";"";"";"";"Mystery Shop";"";"";"-9,99";"EUR";"Umsatz gebucht"
