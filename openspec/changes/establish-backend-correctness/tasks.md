@@ -52,7 +52,13 @@ Test harness: tests/conftest.py sandboxes PENNY_VAULT_DIR/PENNY_DATA_DIR for the
 
 ## 6. Stateful testing (penny-goy, requires penny-l3x and penny-qzg)
 
-- [ ] 6.1 Add Hypothesis to the dev group and update the lockfile. Build a small independent state model using the synthetic fixtures.
-- [ ] 6.2 Generate legal operation histories and compare live outcomes to the model and isolated replay.
-- [ ] 6.3 Document bounded, extended and reproduction commands. Demonstrate shrinking with a temporary defect, then remove it.
-- [ ] 6.4 Run the complete backend suite and lint. Preserve discovered minimal regressions as deterministic cases.
+- [x] 6.1 Add Hypothesis to the dev group and update the lockfile. Build a small independent state model using the synthetic fixtures.
+- [x] 6.2 Generate legal operation histories and compare live outcomes to the model and isolated replay.
+- [x] 6.3 Document bounded, extended and reproduction commands. Demonstrate shrinking with a temporary defect, then remove it.
+- [x] 6.4 Run the complete backend suite and lint. Preserve discovered minimal regressions as deterministic cases.
+
+Phase 6: `tests/e2e/test_stateful_histories.py` checks golden statement histories
+against a fresh archive replay after every operation. With seed 42, a temporary
+one-cent offset shrank to importing January A and recording a zero balance.
+Fixed regressions cover empty snapshot notes, archived account identity and
+removing a transfer predicate. See `tests/TEST_STRATEGY.md` for run profiles.

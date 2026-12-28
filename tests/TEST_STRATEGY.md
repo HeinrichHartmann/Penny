@@ -90,6 +90,25 @@ Top-level mixed files currently rely on the root `tests/conftest.py`:
 - unmarked tests run with an in-memory DB
 - tests marked `integration` run with a fresh file-backed runtime
 
+### Stateful vault histories
+
+Each example starts in a temporary vault. After every operation the test checks
+the live projection against the hand-calculated golden rows, then replays an
+archive copy without SQLite in a separate runtime.
+
+```sh
+# Normal pytest budget: 12 histories, up to 8 steps each
+uv run pytest -q tests/e2e/test_stateful_histories.py
+# Extended: 100 histories, up to 30 steps each
+PENNY_EXTENDED_HISTORIES=1 uv run pytest -q tests/e2e/test_stateful_histories.py
+# Reproduce a seeded extended run (replace 42 with the failing seed)
+PENNY_EXTENDED_HISTORIES=1 uv run pytest -q tests/e2e/test_stateful_histories.py --hypothesis-seed=42
+```
+
+Use the same profile and locked Hypothesis version for reproduction. Keep the
+reduced `state.*` operations and `Draw` values from a failure as a deterministic
+regression in `tests/e2e/`, independent of the local example database.
+
 ## Current Audit
 
 Unit bucket is in decent shape:
