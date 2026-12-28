@@ -21,6 +21,13 @@ def configure_e2e_storage(request, tmp_path, monkeypatch):
     return runtime
 
 
+@pytest.fixture(autouse=True)
+def isolate_rules_mirror(tmp_path, monkeypatch):
+    """Keep the flattened rules.py mirror out of the real home directory."""
+    mirror = tmp_path / "home-mirror" / "rules.py"
+    monkeypatch.setattr("penny.vault.rules_store._current_rules_path", lambda: mirror)
+
+
 @pytest.fixture
 def fresh_runtime(request) -> FreshRuntime:
     """Return the fresh file-backed runtime prepared for this test."""

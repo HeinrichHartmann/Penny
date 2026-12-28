@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING
 
+from penny.vault.account_refs import AccountRefs, build_account_refs
 from penny.vault.config import VaultConfig
 from penny.vault.ledger import LedgerEntry
 
@@ -31,11 +34,35 @@ class IngestResult:
     balance_snapshots_stored: int = 0
 
 
-def apply_ingest(entry: LedgerEntry, config: VaultConfig | None = None) -> IngestResult:
+def compute_entry_hash(contents: Mapping[str, bytes]) -> str:
+    """Duplicate-detection hash of an ingest entry.
+
+    SHA-256 over the files' bytes joined in sorted filename order, so a batch is
+    recognized as a retry regardless of upload order. Live ingest and replay both
+    use this, which keeps the duplicate index identical before and after a rebuild.
+    """
+    return hashlib.sha256(b"".join(contents[name] for name in sorted(contents))).hexdigest()
+
+
+def _account_present(conn, account_id: int) -> bool:
+    return conn.execute("SELECT 1 FROM accounts WHERE id = ?", (account_id,)).fetchone() is not None
+
+
+def _dormant(conn, account_id: int, refs: AccountRefs | None) -> bool:
+    """True when the ledger knows the account but its source is not applied (disabled)."""
+    return refs is not None and account_id in refs.known and not _account_present(conn, account_id)
+
+
+def apply_ingest(
+    entry: LedgerEntry,
+    config: VaultConfig | None = None,
+    refs: AccountRefs | None = None,
+) -> IngestResult:
     """Apply an ingest entry to the SQLite projection.
 
     Reads the CSV files from the entry directory, parses them,
-    reconciles the account, and stores transactions.
+    reconciles the account, and stores transactions. The account takes its durable
+    ledger reference as id, independent of which other entries are enabled.
     """
     from penny.accounts import (
         Subaccount,
@@ -54,6 +81,10 @@ def apply_ingest(entry: LedgerEntry, config: VaultConfig | None = None) -> Inges
     if entry.entry_type != "ingest":
         raise ValueError(f"Expected ingest entry, got {entry.entry_type}")
 
+    if refs is None:
+        refs = build_account_refs(config)
+    file_refs = refs.ingest_refs.get(entry.sequence)
+
     # Get manifest data from entry record
     manifest_data = entry.record
 
@@ -61,13 +92,15 @@ def apply_ingest(entry: LedgerEntry, config: VaultConfig | None = None) -> Inges
     init_default_db()
 
     all_transactions: list[Transaction] = []
+    entry_bytes: dict[str, bytes] = {}
+    revived_refs: list[int] = []  # accounts this entry brings back from absence
     all_balance_snapshots: list[tuple[str, BalanceSnapshot]] = []  # (csv_filename, snapshot)
     parser_name = manifest_data["parser"]
     account = None
     csv_files = manifest_data["csv_files"]
 
     with transaction() as conn:
-        for csv_filename in csv_files:
+        for index, csv_filename in enumerate(csv_files):
             source = CsvSource.from_path(
                 entry.get_csv_path(config.path, csv_filename),
                 filename=csv_filename,
@@ -80,15 +113,22 @@ def apply_ingest(entry: LedgerEntry, config: VaultConfig | None = None) -> Inges
             if not detection.bank_account_number:
                 raise ValueError("Cannot reconcile account without a bank account number")
 
-            account = _find_account_by_bank_account_number_in_conn(
-                conn,
-                detection.bank,
-                detection.bank_account_number,
-                include_hidden=False,
-            )
+            ref = file_refs[index] if file_refs else None
+            if ref is not None:
+                account = _get_account_in_conn(conn, ref, include_hidden=True)
+            else:  # entry not recorded in the ledger: legacy lookup by identity
+                account = _find_account_by_bank_account_number_in_conn(
+                    conn,
+                    detection.bank,
+                    detection.bank_account_number,
+                    include_hidden=False,
+                )
             if account is None:
+                if ref is not None and refs.first_seen.get(ref, entry.sequence) < entry.sequence:
+                    revived_refs.append(ref)
                 account = _create_account_direct(
                     conn,
+                    account_id=ref,
                     bank=detection.bank,
                     bank_account_numbers=[detection.bank_account_number],
                     iban=detection.iban,  # Store IBAN for balance anchor matching
@@ -108,6 +148,8 @@ def apply_ingest(entry: LedgerEntry, config: VaultConfig | None = None) -> Inges
             transactions = parser.parse(source, account_id=account.id)
             all_transactions.extend(transactions)
 
+            entry_bytes[csv_filename] = source.raw_bytes
+
             # Extract balance snapshots from CSV
             balance_snapshots = parser.extract_balances(source)
             for snapshot in balance_snapshots:
@@ -122,6 +164,18 @@ def apply_ingest(entry: LedgerEntry, config: VaultConfig | None = None) -> Inges
             source_file=csv_files[0] if csv_files else "unknown",
             imported_at=entry.timestamp,
         )
+
+        # The duplicate index is derived from the archived bytes of enabled imports
+        conn.execute(
+            "INSERT OR IGNORE INTO import_hashes (content_hash, ledger_sequence, created_at) "
+            "VALUES (?, ?, ?)",
+            (compute_entry_hash(entry_bytes), entry.sequence, entry.timestamp),
+        )
+
+    # An account that was absent comes back: earlier enabled entries about it, skipped
+    # as dormant, take effect now, in ledger order.
+    for revived in revived_refs:
+        _apply_earlier_history(revived, entry.sequence, config, refs)
 
     # Build section counts
     section_counts = Counter(tx.subaccount_type for tx in all_transactions)
@@ -187,32 +241,67 @@ def _store_balance_snapshots(
     return stored
 
 
-def apply_entry(entry: LedgerEntry, config: VaultConfig) -> None:
+def _apply_earlier_history(
+    account_id: int, before_sequence: int, config: VaultConfig, refs: AccountRefs
+) -> None:
+    """Apply enabled entries before `before_sequence` that concern one revived account."""
+    from penny.vault.ledger import Ledger
+
+    for earlier in sorted(Ledger(config.path).read_entries(), key=lambda e: e.sequence):
+        if earlier.sequence >= before_sequence or not earlier.enabled:
+            continue
+        if earlier.entry_type == "balance":
+            _apply_balance(earlier, config, refs, only_account=account_id)
+        elif earlier.entry_type == "mutation":
+            record = earlier.record
+            kind = record["mutation_type"]
+            if kind in {"account_updated", "account_hidden", "subaccounts_upserted"}:
+                if str(record.get("entity_id", "")) == str(account_id):
+                    _apply_mutation_entry(earlier, config, refs)
+            elif kind == "transactions_stored":
+                _apply_mutation_entry(earlier, config, refs, only_account=account_id)
+
+
+def apply_entry(entry: LedgerEntry, config: VaultConfig, refs: AccountRefs | None = None) -> None:
     """Apply a ledger entry to the projection.
 
-    Dispatches to the appropriate handler based on entry type.
+    Dispatches to the appropriate handler based on entry type. `refs` carries the
+    durable account references; it is derived from the ledger when not supplied.
     """
+    if refs is None and entry.entry_type in {"ingest", "mutation", "balance"}:
+        refs = build_account_refs(config)
     match entry.entry_type:
         case "ingest":
-            apply_ingest(entry, config)
+            apply_ingest(entry, config, refs)
         case "balance":
-            _apply_balance(entry, config)
+            _apply_balance(entry, config, refs)
         case "rules":
             _apply_rules(entry, config)
         case "mutation":
-            _apply_mutation_entry(entry, config)
+            _apply_mutation_entry(entry, config, refs)
         case _:
             raise ValueError(f"Unknown entry type: {entry.entry_type}")
 
 
-def _apply_balance(entry: LedgerEntry, config: VaultConfig) -> None:
-    """Apply balance entry to balance_anchors table."""
+def _apply_balance(
+    entry: LedgerEntry,
+    config: VaultConfig,
+    refs: AccountRefs | None = None,
+    only_account: int | None = None,
+) -> None:
+    """Apply balance entry to balance_anchors table (dormant while the account is absent)."""
     from penny.accounts import upsert_balance_anchor
+    from penny.db import transaction
 
     _ = config  # unused but required by interface
     record = entry.record
     # Balance entries have a list of snapshots
     for snapshot in record.get("snapshots", []):
+        if only_account is not None and snapshot["account_id"] != only_account:
+            continue
+        with transaction() as conn:
+            if _dormant(conn, snapshot["account_id"], refs):
+                continue
         snapshot_date = date.fromisoformat(snapshot["snapshot_date"])
         upsert_balance_anchor(
             snapshot["account_id"],
@@ -229,7 +318,12 @@ def _apply_rules(entry: LedgerEntry, config: VaultConfig) -> None:
     pass
 
 
-def _apply_mutation_entry(entry: LedgerEntry, config: VaultConfig) -> None:
+def _apply_mutation_entry(
+    entry: LedgerEntry,
+    config: VaultConfig,
+    refs: AccountRefs | None = None,
+    only_account: int | None = None,
+) -> None:
     """Apply a mutation entry from the ledger."""
     record = entry.record
     mutation_type = record["mutation_type"]
@@ -241,6 +335,9 @@ def _apply_mutation_entry(entry: LedgerEntry, config: VaultConfig) -> None:
         entity_id=entity_id,
         payload=payload,
         timestamp=entry.timestamp,
+        refs=refs,
+        sequence=entry.sequence,
+        only_account=only_account,
     )
 
 
@@ -250,8 +347,15 @@ def _apply_mutation_data(
     entity_id: str,
     payload: dict,
     timestamp: str,
+    refs: AccountRefs | None = None,
+    sequence: int | None = None,
+    only_account: int | None = None,
 ) -> None:
-    """Apply mutation data to the SQLite projection."""
+    """Apply mutation data to the SQLite projection.
+
+    Mutations on accounts whose source is currently disabled stay dormant: they are
+    skipped here and take effect again when a rebuild includes that source.
+    """
     from penny.accounts import (
         Subaccount,
         _create_account_direct,
@@ -262,9 +366,15 @@ def _apply_mutation_data(
     from penny.db import transaction
 
     with transaction() as conn:
+        if mutation_type in {"account_updated", "account_hidden", "subaccounts_upserted"} and (
+            _dormant(conn, int(entity_id), refs)
+        ):
+            return
+
         if mutation_type == "account_created":
             _create_account_direct(
                 conn,
+                account_id=refs.created_refs.get(sequence) if refs and sequence else None,
                 bank=payload["bank"],
                 bank_account_numbers=payload.get("bank_account_numbers") or [],
                 display_name=payload.get("display_name"),
@@ -323,6 +433,8 @@ def _apply_mutation_data(
                     group_id=item.get("group_id"),
                 )
                 for item in payload.get("transactions", [])
+                if not _dormant(conn, item["account_id"], refs)
+                and (only_account is None or item["account_id"] == only_account)
             ]
             _store_transactions_direct(
                 conn,

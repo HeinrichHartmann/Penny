@@ -7,6 +7,7 @@ from penny.vault.ledger import Ledger, LedgerEntry
 from penny.vault.replay import ReplayEngine, ReplayResult, apply_pending_mutations, replay_vault
 from penny.vault.rules import update_rules
 from penny.vault.rules_store import (
+    MissingRulesSnapshotError,
     default_rules_template,
     ensure_rules_snapshot,
     latest_rules_path,
@@ -49,6 +50,7 @@ __all__ = [
     # Rules storage
     "default_rules_template",
     "ensure_rules_snapshot",
+    "MissingRulesSnapshotError",
     "latest_rules_path",
     "save_rules_snapshot",
     "update_rules",

@@ -140,24 +140,30 @@ def _create_account_direct(
     subaccounts: dict[str, Subaccount] | None = None,
     created_at: str | None = None,
     updated_at: str | None = None,
+    account_id: int | None = None,
 ) -> Account:
-    """Apply account creation directly to the database."""
+    """Apply account creation directly to the database.
+
+    `account_id` pins the durable ledger reference; otherwise SQLite allocates one.
+    """
     now = datetime.now().isoformat()
     created_at = created_at or now
     updated_at = updated_at or created_at
-    cursor = conn.execute(
-        insert_account_sql(),
-        (
-            bank,
-            display_name,
-            iban,
-            holder,
-            notes,
-            created_at,
-            updated_at,
-        ),
-    )
-    account_id = cursor.lastrowid
+    if account_id is None:
+        cursor = conn.execute(
+            insert_account_sql(),
+            (bank, display_name, iban, holder, notes, created_at, updated_at),
+        )
+        account_id = cursor.lastrowid
+    else:
+        conn.execute(
+            """
+            INSERT INTO accounts (
+                id, bank, display_name, iban, holder, notes, created_at, updated_at, hidden
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+            """,
+            (account_id, bank, display_name, iban, holder, notes, created_at, updated_at),
+        )
 
     for account_number in bank_account_numbers or []:
         conn.execute(

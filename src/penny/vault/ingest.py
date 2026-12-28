@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from penny.db import connect
 from penny.sql import check_import_hash_sql, insert_import_hash_sql
-from penny.vault.apply import IngestResult, apply_ingest
+from penny.vault.apply import IngestResult, apply_ingest, compute_entry_hash
 from penny.vault.config import VaultConfig
 from penny.vault.ledger import Ledger, LedgerEntry
 
@@ -198,8 +198,7 @@ def ingest_csv_files(
         raise ValueError("No files to ingest")
 
     # Check for duplicate import (combined hash of all files)
-    combined_content = b"".join(content_dict[f] for f in sorted(content_dict.keys()))
-    content_hash = _compute_content_hash(combined_content)
+    content_hash = compute_entry_hash(content_dict)
     existing_sequence = _check_duplicate_import(content_hash)
     if existing_sequence is not None:
         raise DuplicateImportError(content_hash, existing_sequence)

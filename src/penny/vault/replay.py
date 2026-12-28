@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from penny.config import default_db_path
-from penny.db import transaction
+from penny.db import staged_projection, transaction
 from penny.runtime_rules import run_stored_rules
+from penny.vault.account_refs import AccountRefs, build_account_refs
 from penny.vault.apply import apply_entry
 from penny.vault.config import VaultConfig
 from penny.vault.ledger import Ledger
@@ -35,24 +35,18 @@ class ReplayEngine:
     def replay(self) -> ReplayResult:
         """Replay all ledger entries and rebuild database.
 
-        Clears existing database and rebuilds from vault ledger.
+        Publish the rebuilt database only after classification succeeds.
         All entry types (ingest, rules, balance, mutation) are processed
         in sequence order from history.tsv.
 
         Returns:
             ReplayResult with counts of entries processed.
         """
-        from penny.db import init_db, init_default_db
+        refs = build_account_refs(self.config, validate=True)
+        with staged_projection():
+            return self._rebuild(refs)
 
-        # Drop any existing projection so replay is deterministic against drift.
-        db_path = default_db_path()
-        init_db(None)
-        if db_path.exists():
-            db_path.unlink()
-
-        # Rebuild the file-backed projection from the current PENNY_DATA_DIR.
-        init_default_db()
-
+    def _rebuild(self, refs: AccountRefs) -> ReplayResult:
         entries_processed = 0
         entries_by_type: dict[str, int] = {}
 
@@ -60,10 +54,13 @@ class ReplayEngine:
         last_seq = 0
         for entry in self.ledger.read_entries():
             if entry.enabled:
-                apply_entry(entry, self.config)
+                apply_entry(entry, self.config, refs)
                 entries_processed += 1
                 entries_by_type[entry.entry_type] = entries_by_type.get(entry.entry_type, 0) + 1
                 last_seq = entry.sequence
+
+        # Dormant accounts keep their references reserved for later creations.
+        _reserve_account_refs(refs.max_ref)
 
         # Set the last applied sequence so incremental updates work correctly
         if last_seq > 0:
@@ -75,6 +72,20 @@ class ReplayEngine:
             entries_processed=entries_processed,
             entries_by_type=entries_by_type,
         )
+
+
+def _reserve_account_refs(max_ref: int) -> None:
+    """Keep SQLite from reusing account ids that the ledger has allocated."""
+    if max_ref <= 0:
+        return
+    with transaction() as conn:
+        updated = conn.execute(
+            "UPDATE sqlite_sequence SET seq = MAX(seq, ?) WHERE name = 'accounts'", (max_ref,)
+        ).rowcount
+        if updated == 0:
+            conn.execute(
+                "INSERT INTO sqlite_sequence (name, seq) VALUES ('accounts', ?)", (max_ref,)
+            )
 
 
 def _ensure_projection_state() -> None:
@@ -126,6 +137,7 @@ def apply_pending_mutations(
 
     ledger = Ledger(config.path)
     last_applied = _get_last_applied_seq()
+    refs = build_account_refs(config)
 
     entries_processed = 0
     entries_by_type: dict[str, int] = {}
@@ -137,7 +149,7 @@ def apply_pending_mutations(
             break
         if not entry.enabled:
             continue
-        apply_entry(entry, config)
+        apply_entry(entry, config, refs)
         entries_processed += 1
         entries_by_type[entry.entry_type] = entries_by_type.get(entry.entry_type, 0) + 1
         _set_last_applied_seq(entry.sequence)

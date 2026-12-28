@@ -41,15 +41,38 @@ def default_rules_template() -> str:
     )
 
 
+class MissingRulesSnapshotError(FileNotFoundError):
+    """The ledger records an active rules snapshot whose file is not in the vault."""
+
+
 def latest_rules_path(config: VaultConfig | None = None) -> Path | None:
+    """Return the active rules snapshot.
+
+    The active snapshot is the enabled `rules` ledger entry with the highest
+    sequence, independent of file timestamps and of unreferenced files. Only a vault
+    with no recorded rules update falls back to its initial default snapshot. A
+    recorded snapshot that is missing is an error, never silently replaced.
+    """
+    from penny.vault.ledger import Ledger
+
     cfg = config or VaultConfig()
-    if not cfg.rules_dir.exists():
-        return None
-    candidates = sorted(
-        cfg.rules_dir.glob("*_rules.py"),
-        key=lambda path: (path.stat().st_mtime_ns, path.name),
-    )
-    return candidates[-1] if candidates else None
+    recorded = [
+        entry
+        for entry in Ledger(cfg.path).read_entries()
+        if entry.entry_type == "rules" and entry.enabled
+    ]
+    if recorded:
+        active = max(recorded, key=lambda entry: entry.sequence)
+        path = cfg.rules_dir / active.record["filename"]
+        if not path.is_file():
+            raise MissingRulesSnapshotError(
+                f"Rules snapshot {active.record['filename']} (ledger entry {active.sequence}) "
+                f"is missing from {cfg.rules_dir}"
+            )
+        return path
+
+    initial = sorted(cfg.rules_dir.glob("0000_*_rules.py"))
+    return initial[-1] if initial else None
 
 
 def ensure_rules_snapshot(config: VaultConfig | None = None) -> Path:

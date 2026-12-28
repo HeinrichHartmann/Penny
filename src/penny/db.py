@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import sqlite3
 from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from penny.config import default_db_path
 
@@ -161,6 +163,36 @@ class Database:
 
 # Module-level instance
 _instance: Database | None = None
+_replay_db: ContextVar[Database | None] = ContextVar("replay_db", default=None)
+
+
+@contextmanager
+def staged_projection():
+    """Keep replay writes private until the complete projection can replace the live file."""
+    global _instance
+    target = default_db_path()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=target.parent, prefix=".penny-replay-", delete=False) as tmp:
+        path = Path(tmp.name)
+    try:
+        staged = Database(path)
+        token = _replay_db.set(staged)
+        try:
+            staged.init_schema()
+            yield
+        finally:
+            _replay_db.reset(token)
+            staged.close()
+
+        path.replace(target)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+
+    # File-backed connections reopen by path. Only an in-memory runtime needs switching.
+    if _instance is not None and _instance.path is None:
+        _instance.close()
+        _instance = Database(target)
 
 
 def init_db(path: Path | None = None) -> Database:
@@ -189,6 +221,8 @@ def init_default_db() -> Database:
 
     Forces file-based database. Use this for CLI/production.
     """
+    if (staged := _replay_db.get()) is not None:
+        return staged
     return init_db(default_db_path())
 
 
@@ -199,6 +233,8 @@ def get_db() -> Database:
     Does not re-init if instance was explicitly set to in-memory (path=None).
     """
     global _instance
+    if (staged := _replay_db.get()) is not None:
+        return staged
     if _instance is None:
         # No instance - auto-initialize with default path
         path = default_db_path()

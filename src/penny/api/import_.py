@@ -401,53 +401,28 @@ async def list_imports():
 async def toggle_import_enabled(sequence: int):
     """Toggle the enabled state of an import entry.
 
-    This modifies the enabled flag in history.tsv and updates balance_anchors.
+    The projection is rebuilt from the enabled entries, so the result always
+    matches a clean replay of the vault.
     """
-    from penny.db import connect
-    from penny.sql import delete_balance_anchors_by_sequence_sql
+    from penny.vault.account_refs import AccountReferenceError
+    from penny.vault.history import (
+        EntryNotFoundError,
+        EntryNotToggleableError,
+        set_entry_enabled,
+    )
 
     config = VaultConfig()
     if not config.is_initialized():
         raise HTTPException(status_code=404, detail="Vault not initialized")
 
-    ledger = Ledger(config.path)
-
-    # Find the entry
-    entry = ledger.get_entry(sequence)
-    if entry is None:
-        raise HTTPException(status_code=404, detail=f"Import entry {sequence} not found")
-
-    # History toggles currently apply to imported CSVs and balance snapshot entries.
-    if entry.entry_type not in {"ingest", "balance"}:
-        raise HTTPException(
-            status_code=400,
-            detail="Only ingest and balance entries can be toggled",
-        )
-
-    # Toggle enabled state
-    new_enabled = not entry.enabled
-
-    # Update in ledger (atomic write)
-    ledger.update_enabled(sequence, new_enabled)
-
-    # Update balance_anchors table immediately
-    conn = connect()
-    if new_enabled:
-        # Re-apply balance anchors from this entry
-        from penny.vault.apply import _apply_balance, apply_ingest
-
-        if entry.entry_type == "balance":
-            _apply_balance(entry, config)
-        elif entry.entry_type == "ingest":
-            # For ingest entries, we need to re-extract and store balances
-            # This is handled by apply_ingest, but we need a lighter approach
-            # Just replay the balance extraction part
-            apply_ingest(entry, config)
-    else:
-        # Delete balance anchors associated with this entry
-        conn.execute(delete_balance_anchors_by_sequence_sql(), (sequence,))
-        conn.commit()
-    conn.close()
+    try:
+        new_enabled = set_entry_enabled(sequence, config=config)
+    except EntryNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except EntryNotToggleableError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    except AccountReferenceError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
 
     return {"sequence": sequence, "enabled": new_enabled}
 
