@@ -24,8 +24,7 @@ import {
   saveRules,
   toggleImportEnabled,
   updateAccount,
-  uploadCsv,
-  uploadRules,
+  importFiles,
   createApi,
 } from './api.js';
 import { initializeAppState } from './app/init.js';
@@ -121,7 +120,8 @@ createApp({
     // ADR-013: app.js owns all server-backed frontend state. Views render props only.
     const importModel = reactive({
       isUploading: false,
-      lastResult: null,
+      results: [],
+      toggling: false,
       error: null,
       history: [],
       historyLoading: false,
@@ -249,6 +249,7 @@ createApp({
       currentTransactionPage,
       resetTransactionPagination,
       totalTransactionPages,
+      sortedTransactions,
       visibleTransactions,
       filteredTransactionCount,
       transactionRangeStart,
@@ -324,7 +325,7 @@ createApp({
         const data = await fetchImportHistory();
         importModel.history = data.imports || [];
       } catch (error) {
-        console.error('Failed to load import history:', error);
+        importModel.error = error.message;
         importModel.history = [];
       } finally {
         importModel.historyLoading = false;
@@ -407,7 +408,7 @@ createApp({
       updateDateRange = false,
       preserveRulesDraft = false,
     } = {}) => {
-      pendingRehydration = pendingRehydration.then(async () => {
+      pendingRehydration = pendingRehydration.catch(() => {}).then(async () => {
         isHydratingFromUrl = true;
         try {
           const oldMaxDate = meta.max_date;
@@ -451,14 +452,6 @@ createApp({
       });
 
       return pendingRehydration;
-    };
-
-    let pendingImportRefresh = Promise.resolve();
-    const handleImportComplete = () => {
-      pendingImportRefresh = pendingImportRefresh.then(async () => {
-        await rehydrateAppState({ updateDateRange: true });
-      });
-      return pendingImportRefresh;
     };
 
     // ── Account Toggle ───────────────────────────────────────────────────────
@@ -525,6 +518,7 @@ createApp({
       currentTransactionPage,
       totalTransactionPages,
       transactionPageButtons,
+      sortedTransactions,
       visibleTransactions,
       filteredTransactionCount,
       transactionRangeStart,
@@ -627,64 +621,53 @@ createApp({
       hasChanges: rulesHasChanges.value,
     }));
 
-    const uploadSelectedFiles = async (files) => {
+    const runImport = async (batch, demo = false) => {
+      if (importModel.isUploading || importModel.toggling || importModel.rebuilding) return;
       importModel.isUploading = true;
+      importModel.importingDemo = demo;
       importModel.error = null;
-      importModel.lastResult = null;
+      importModel.results = [];
 
       try {
-        const results = [];
-        for (const file of files) {
-          if (file.name.endsWith('rules.py')) {
-            const result = await uploadRules(file);
-            results.push({
-              filename: file.name,
-              parser: 'rules',
-              status: result.status,
-              path: result.path,
-              type: 'rules',
-            });
-          } else {
-            results.push(await uploadCsv(file));
-          }
-        }
-
-        importModel.lastResult = results[results.length - 1] || null;
-        await handleImportComplete();
+        importModel.results = await batch();
+        await rehydrateAppState({ updateDateRange: true, preserveRulesDraft: true });
       } catch (error) {
-        importModel.error = error.message;
+        importModel.error = importModel.results.length
+          ? `Could not refresh after import: ${error.message}` : error.message;
       } finally {
         importModel.isUploading = false;
+        importModel.importingDemo = false;
       }
     };
 
+    const uploadSelectedFiles = (files) => runImport(() => importFiles(files));
+    const importDemo = () => runImport(importDemoData, true);
+
     const toggleImportEntryEnabled = async (sequence) => {
-      await toggleImportEnabled(sequence);
-      await rehydrateAppState({ preserveRulesDraft: true });
+      importModel.error = null;
+      importModel.toggling = true;
+      try {
+        await toggleImportEnabled(sequence);
+        await rehydrateAppState({ preserveRulesDraft: true });
+      } catch (error) {
+        importModel.error = error.message;
+        await loadImportHistory();
+      } finally {
+        importModel.toggling = false;
+      }
     };
 
     const rebuildProjection = async () => {
       importModel.rebuilding = true;
+      importModel.error = null;
       importModel.rebuildResult = null;
       try {
         importModel.rebuildResult = await rebuildDatabase();
         await rehydrateAppState({ preserveRulesDraft: true });
-      } finally {
-        importModel.rebuilding = false;
-      }
-    };
-
-    const importDemo = async () => {
-      importModel.importingDemo = true;
-      importModel.error = null;
-      try {
-        const { results } = await importDemoData();
-        importModel.lastResult = results[results.length - 1] || null;
-        await handleImportComplete();
       } catch (error) {
         importModel.error = error.message;
       } finally {
-        importModel.importingDemo = false;
+        importModel.rebuilding = false;
       }
     };
 

@@ -16,10 +16,13 @@ test('demo import journey keeps core views populated', async ({ page }) => {
 
   await expect(page.getByRole('heading', { name: 'Import History' })).toBeVisible();
   await expect(importDemoButton).toHaveCount(0);
-  await expect(page.getByText('balance-anchors.tsv')).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('balance-anchors.tsv');
+  await expect(page.getByRole('status')).toContainText('Balance snapshots: 4 added, 0 skipped');
   await expect(page.getByText('Balance · Data through 2024-03-29', { exact: true })).toBeVisible();
   const estimate = await page.locator('.summary-card .value').innerText();
-  await expect(page.getByText(/rules\.py$/)).toBeVisible();
+  const rulesRow = page.locator('tbody tr').filter({ hasText: /rules\.py/ });
+  await expect(rulesRow).toBeVisible();
+  await expect(rulesRow.getByRole('checkbox')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Accounts' }).click();
   await expect(page.getByRole('heading', { name: 'Accounts', exact: true })).toBeVisible();
@@ -95,4 +98,59 @@ test('demo import journey keeps core views populated', async ({ page }) => {
     const canvas = document.querySelector('canvas');
     return Boolean(canvas) && canvas.toDataURL() !== previousImage;
   }, marchChartImage);
+});
+
+test('transaction count and total cover all matches on every page', async ({ page }) => {
+  const transactions = Array.from({ length: 31 }, (_, i) => ({
+    fp: String(i), booking_date: '2024-03-01', amount_cents: -100, category: 'food',
+  }));
+  await page.route('**/api/transactions?*', route => route.fulfill({
+    json: { transactions, count: 31, total_cents: -3100 },
+  }));
+  await page.goto('/?view=transactions');
+  const panel = page.locator('.transactions-panel');
+  for (const range of ['1-30', '31-31']) {
+    await expect(panel.locator('.txn-footer-summary')).toHaveText(`Showing ${range} of 31`);
+    await expect(panel.locator('.txn-header')).toContainText('31 transactions');
+    await expect(panel.locator('.txn-total')).toHaveText(/Total:\s*-31,00\s*€/);
+    if (range === '1-30') await panel.getByRole('button', { name: 'Next' }).click();
+  }
+});
+
+test('mixed uploads show every outcome and refresh history after failures', async ({ page }) => {
+  const outcomes = [
+    { json: { filename: 'rules.py', type: 'rules' } },
+    { status: 400, json: { detail: 'Invalid statement' } },
+    { status: 500, headers: { 'X-Penny-Committed-Sequence': '7', 'X-Penny-Failed-Step': 'classification' },
+      json: { detail: 'Rules evaluation failed' } },
+    { json: { filename: 'balances.tsv', type: 'balance_anchors', snapshots_created: 1,
+      snapshots_skipped: 1, errors: ['Line 3: unknown account'] } },
+  ];
+  await page.route('**/api/import', route => route.fulfill(outcomes.shift()));
+  await page.route('**/api/imports', route => route.fulfill({
+    json: { imports: outcomes.length ? [] : [
+      { sequence: 7, enabled: true, type: 'ingest', filenames: ['stored.csv'] },
+    ] },
+  }));
+  await page.goto('/');
+  await expect(page.getByText(/No imports yet/)).toBeVisible();
+  await page.locator('input[type=file]').setInputFiles(
+    ['rules.py', 'bad.csv', 'stored.csv', 'balances.tsv'].map(name => ({
+      name, mimeType: 'text/plain', buffer: Buffer.from('fixture'),
+    }))
+  );
+  const receipt = page.getByRole('status');
+  await expect(receipt).toContainText('Classification rules updated');
+  await expect(receipt).toContainText('Invalid statement');
+  await expect(receipt).toContainText('Saved as entry #7; classification failed');
+  await expect(receipt).toContainText('Balance snapshots: 1 added, 1 skipped');
+  await expect(receipt).toContainText('Line 3: unknown account');
+  const included = page.getByRole('checkbox', { name: 'Include stored.csv' });
+  await expect(included).toBeChecked();
+  await page.route('**/api/imports/7/toggle', route => route.fulfill({
+    status: 409, json: { detail: 'Cannot rebuild this archive' },
+  }));
+  await included.click();
+  await expect(page.getByText(/Cannot rebuild this archive/)).toBeVisible();
+  await expect(included).toBeChecked();
 });

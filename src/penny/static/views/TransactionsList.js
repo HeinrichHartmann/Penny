@@ -10,23 +10,23 @@ export const TransactionsList = {
   },
   setup(props) {
     const filteredTxns = computed(() => {
-      let txns = props.model.visibleTransactions || [];
+      if (!props.limit) return props.model.visibleTransactions;
+      let txns = props.model.sortedTransactions;
       if (props.filter === 'expense') {
         txns = txns.filter(tx => tx.amount_cents < 0);
       } else if (props.filter === 'income') {
         txns = txns.filter(tx => tx.amount_cents >= 0);
       }
-      if (props.limit > 0) {
-        txns = txns.slice(0, props.limit);
-      }
-      return txns;
+      return txns.slice(0, props.limit);
     });
 
     const filteredTotal = computed(() => {
+      if (!props.limit) return props.model.transactions?.total_cents ?? 0;
       return filteredTxns.value.reduce((sum, tx) => sum + tx.amount_cents, 0);
     });
 
-    const filteredCount = computed(() => filteredTxns.value.length);
+    const filteredCount = computed(() => props.limit
+      ? filteredTxns.value.length : props.model.filteredTransactionCount);
 
     const showPagination = computed(() => !props.limit && props.model.filteredTransactionCount > 0);
 
@@ -49,7 +49,7 @@ export const TransactionsList = {
         </div>
         <div class="txn-header-total">
           <div class="txn-total">
-            <span class="txn-total-label">{{ filteredCount < model.filteredTransactionCount ? 'Shown total:' : 'Total:' }}</span>
+            <span class="txn-total-label">{{ limit ? 'Shown total:' : 'Total:' }}</span>
             <span class="txn-total-value" :class="filteredTotal >= 0 ? 'income-color' : 'expense-color'">
               {{ formatCurrency(filteredTotal) }}
             </span>

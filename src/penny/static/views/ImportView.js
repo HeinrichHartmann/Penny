@@ -12,6 +12,9 @@ export const ImportView = {
     estimatedAccounts() {
       return this.accounts.filter(acc => !acc.hidden && acc.estimated_balance_cents != null);
     },
+    needsAttention() {
+      return this.model.results.some(result => result.error || result.errors?.length);
+    },
   },
   setup(props) {
     const {
@@ -108,34 +111,25 @@ export const ImportView = {
         <strong style="color: #c00;">Import Error:</strong> {{ model.error }}
       </div>
 
-      <div v-if="model.lastResult" class="panel" style="margin-top: 16px; padding: 20px;">
-        <h3 style="margin-bottom: 12px; color: var(--accent);">
-          {{ model.lastResult.type === 'rules' ? 'Rules Updated' : 'Import Successful' }}
-        </h3>
-        <div style="display: grid; gap: 8px; font-size: 0.9rem;">
-          <div><strong>File:</strong> {{ model.lastResult.filename }}</div>
-          <template v-if="model.lastResult.type === 'rules'">
-            <div><strong>Type:</strong> Classification Rules</div>
-            <div><strong>Status:</strong> {{ model.lastResult.status }}</div>
-            <div style="margin-top: 8px; color: var(--muted); font-size: 0.85rem;">
-              Rules file has been saved. Go to the Rules page to review and run classifications.
-            </div>
-          </template>
-          <template v-else-if="model.lastResult.type === 'balance_anchors'">
-            <div><strong>Balance snapshots:</strong> {{ model.lastResult.snapshots_created }} added, {{ model.lastResult.snapshots_skipped }} skipped</div>
-          </template>
-          <template v-else>
-            <div><strong>Parser:</strong> {{ model.lastResult.parser }}</div>
-            <div><strong>Account:</strong> {{ model.lastResult.account?.label }}</div>
-            <div v-if="model.lastResult.account?.is_new" style="color: var(--accent);">
-              (New account created)
-            </div>
-            <div style="margin-top: 8px;">
-              <strong>Transactions:</strong>
-              {{ model.lastResult.transactions?.new }} new,
-              {{ model.lastResult.transactions?.duplicates }} duplicates skipped
-            </div>
-          </template>
+      <div v-if="model.results.length" class="panel import-results" role="status" style="margin-top: 16px; padding: 20px;">
+        <h3>{{ needsAttention ? 'Review import results' : 'Import Successful' }}</h3>
+        <div v-for="(result, index) in model.results" :key="index" style="margin-top: 12px; overflow-wrap: anywhere;">
+          <strong>{{ result.filename }}</strong>
+          <div v-if="result.error">
+            <strong v-if="result.sequence">Saved as entry #{{ result.sequence }}; {{ result.step }} failed.</strong>
+            <strong v-else-if="result.duplicate">Skipped.</strong>
+            <strong v-else>Import error.</strong>
+            {{ result.error }}
+          </div>
+          <div v-else-if="result.type === 'rules'">Classification rules updated</div>
+          <div v-else-if="result.type === 'balance_anchors'">
+            Balance snapshots: {{ result.snapshots_created }} added, {{ result.snapshots_skipped }} skipped
+            <div v-for="message in result.errors" :key="message">{{ message }}</div>
+          </div>
+          <div v-else>
+            {{ result.account.label }} ({{ result.parser }}):
+            {{ result.transactions.new }} new transactions, {{ result.transactions.duplicates }} duplicates skipped
+          </div>
         </div>
       </div>
 
@@ -144,7 +138,7 @@ export const ImportView = {
           <h3>Import History</h3>
           <button
             @click="actions.rebuildProjection"
-            :disabled="model.rebuilding"
+            :disabled="model.rebuilding || model.isUploading || model.toggling"
             class="action"
           >
             {{ model.rebuilding ? 'Rebuilding...' : 'Rebuild Database' }}
@@ -164,7 +158,7 @@ export const ImportView = {
           <p style="color: var(--muted); margin-bottom: 20px;">No imports yet. Upload a CSV file to get started.</p>
           <button
             @click="actions.importDemo"
-            :disabled="model.importingDemo"
+            :disabled="model.isUploading || model.rebuilding"
             class="action"
           >
             {{ model.importingDemo ? 'Importing Demo Data...' : 'Import Demo Data' }}
@@ -188,10 +182,12 @@ export const ImportView = {
                   :style="{ opacity: imp.enabled ? 1 : 0.5 }">
                 <td>
                   <input
+                    v-if="imp.type === 'ingest' || imp.type === 'balance_anchors'"
                     type="checkbox"
+                    :disabled="model.toggling || model.isUploading || model.rebuilding"
                     :aria-label="'Include ' + formatFilename(imp)"
                     :checked="imp.enabled"
-                    @change="actions.toggleImportEntryEnabled(imp.sequence)"
+                    @click.prevent="actions.toggleImportEntryEnabled(imp.sequence)"
                     style="cursor: pointer;"
                   >
                 </td>

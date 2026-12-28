@@ -164,6 +164,7 @@ export const runRules = async () => {
  */
 export const fetchImportHistory = async () => {
   const resp = await fetch('/api/imports');
+  if (!resp.ok) throw new Error('Could not refresh import history');
   return resp.json();
 };
 
@@ -200,7 +201,7 @@ export const rebuildDatabase = async () => {
 
 /**
  * Import demo data by fetching demo files and uploading them through normal import.
- * @returns {Promise<{ results: object[] }>}
+ * @returns {Promise<object[]>}
  */
 export const importDemoData = async () => {
   // 1. Get list of demo files
@@ -210,61 +211,41 @@ export const importDemoData = async () => {
   }
   const { files } = await listResp.json();
 
-  // 2. Download and upload each file
-  const results = [];
-  for (const fileInfo of files) {
-    // Download the file
-    const fileResp = await fetch(`/api/demo-files/${fileInfo.filename}`);
+  return importFiles(files, async ({ filename }) => {
+    const fileResp = await fetch(`/api/demo-files/${encodeURIComponent(filename)}`);
     if (!fileResp.ok) {
-      throw new Error(`Failed to download ${fileInfo.filename}`);
+      throw new Error(`Failed to download ${filename}`);
     }
-    const blob = await fileResp.blob();
-    const file = new File([blob], fileInfo.filename);
-
-    // Upload through normal import endpoint
-    const result = await uploadCsv(file);
-    results.push(result);
-  }
-
-  return { results };
+    return new File([await fileResp.blob()], filename);
+  });
 };
 
-/**
- * Upload a CSV file for import.
- * @param {File} file
- * @returns {Promise<object>}
- */
-export const uploadCsv = async (file) => {
-  const formData = new FormData();
-  formData.append('file', file);
-  const resp = await fetch('/api/import', {
-    method: 'POST',
-    body: formData,
-  });
-  if (!resp.ok) {
-    const error = await resp.json();
-    throw new Error(error.detail || 'Import failed');
+export const importFiles = async (files, load = file => file) => {
+  const results = [];
+  // Keep ledger order predictable even when one file fails.
+  for (const item of files) {
+    const filename = item.name || item.filename;
+    try {
+      const body = new FormData();
+      body.append('file', await load(item));
+      const resp = await fetch('/api/import', { method: 'POST', body });
+      if (resp.ok) {
+        results.push(await resp.json());
+      } else {
+        const error = await resp.json().catch(() => ({}));
+        results.push({
+          filename,
+          error: error.detail || `Import failed (HTTP ${resp.status})`,
+          duplicate: resp.status === 409,
+          sequence: resp.headers.get('X-Penny-Committed-Sequence'),
+          step: resp.headers.get('X-Penny-Failed-Step'),
+        });
+      }
+    } catch (error) {
+      results.push({ filename, error: error.message });
+    }
   }
-  return resp.json();
-};
-
-/**
- * Upload a rules file.
- * @param {File} file
- * @returns {Promise<object>}
- */
-export const uploadRules = async (file) => {
-  const content = await file.text();
-  const resp = await fetch('/api/rules', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content }),
-  });
-  if (!resp.ok) {
-    const error = await resp.json();
-    throw new Error(error.detail || 'Rules upload failed');
-  }
-  return resp.json();
+  return results;
 };
 
 /**
