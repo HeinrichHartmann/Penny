@@ -2,6 +2,9 @@
 
 This directory contains browser-level UI tests for Penny.
 
+See the [screenshot gallery](../../docs/screenshots/README.md) for visual
+comparison and baseline update commands.
+
 Current setup:
 - Playwright is used as the browser harness.
 - The config starts the Penny backend directly and points it at a fresh vault directory.

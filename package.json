@@ -5,7 +5,9 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite --host 127.0.0.1 --port 8000 --strictPort --open",
-    "test:ui": "playwright test --config=tests/ui/playwright.config.mjs"
+    "test:ui": "playwright test --config=tests/ui/playwright.config.mjs",
+    "gallery": "npm run build && PENNY_GALLERY=1 npm run test:ui -- --update-snapshots=none",
+    "gallery:update": "npm run build && PENNY_GALLERY=1 npm run test:ui -- --update-snapshots=all"
   },
   "dependencies": {
     "echarts": "^5.6.0",

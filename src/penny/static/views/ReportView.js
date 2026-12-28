@@ -105,7 +105,7 @@ export const ReportView = {
   },
   template: `
     <div>
-      <h2 style="font-size: 1.4rem; margin-bottom: 20px;">Report</h2>
+      <h2>Report</h2>
 
       <selector-header
         :state="model.selectorState"
@@ -116,12 +116,12 @@ export const ReportView = {
         <div class="panel summary-card">
           <div class="label">Expenses</div>
           <div class="value expense-color">{{ formatCurrency(model.summary.expense.total_cents) }}</div>
-          <div class="sub">{{ model.summary.expense.count }} transactions</div>
+          <div class="sub">{{ model.summary.expense.count }} {{ model.summary.expense.count === 1 ? 'transaction' : 'transactions' }}</div>
         </div>
         <div class="panel summary-card">
           <div class="label">Income</div>
           <div class="value income-color">{{ formatCurrency(model.summary.income.total_cents) }}</div>
-          <div class="sub">{{ model.summary.income.count }} transactions</div>
+          <div class="sub">{{ model.summary.income.count }} {{ model.summary.income.count === 1 ? 'transaction' : 'transactions' }}</div>
         </div>
         <div class="panel summary-card">
           <div class="label">Net Flow</div>
@@ -369,7 +369,7 @@ export const ReportView = {
         </div>
       </div>
 
-      <div v-if="(model.tab === 'expense' || model.tab === 'income') && model.pivot" class="panel" style="margin-top:20px;">
+      <div v-if="(model.tab === 'expense' || model.tab === 'income') && model.pivot" class="panel" style="margin-top:20px; overflow-x:auto;">
         <div class="txn-header-bar">
           <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
             <div class="txn-header">

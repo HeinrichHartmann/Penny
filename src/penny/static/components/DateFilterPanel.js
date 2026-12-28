@@ -46,9 +46,9 @@ export const DateFilterPanel = {
         </div>
 
         <div class="selector-date-picker-row">
-          <input type="date" class="date-input" :value="state.filters.from" @input="actions.updateFrom($event.target.value)">
+          <input type="date" aria-label="From date" class="date-input" :value="state.filters.from" @input="actions.updateFrom($event.target.value)">
           <span class="selector-date-arrow">→</span>
-          <input type="date" class="date-input" :value="state.filters.to" @input="actions.updateTo($event.target.value)">
+          <input type="date" aria-label="To date" class="date-input" :value="state.filters.to" @input="actions.updateTo($event.target.value)">
         </div>
       </div>
     </div>

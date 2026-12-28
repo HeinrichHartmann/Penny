@@ -66,17 +66,11 @@ export const ImportView = {
   },
   template: `
     <div>
-      <h2 style="font-size: 1.4rem; margin-bottom: 20px;">Import</h2>
+      <h2>Import</h2>
 
       <div
-        class="panel"
-        :style="{
-          padding: '60px 40px',
-          textAlign: 'center',
-          border: dragState.isDragging ? '2px dashed var(--accent)' : '2px dashed transparent',
-          background: dragState.isDragging ? 'rgba(132, 91, 49, 0.05)' : 'var(--panel-bg)',
-          transition: 'all 0.2s'
-        }"
+        class="panel import-drop"
+        :class="{ dragging: dragState.isDragging }"
         @dragover="handleDragOver"
         @dragleave="handleDragLeave"
         @drop="handleDrop"
@@ -85,18 +79,11 @@ export const ImportView = {
           Importing...
         </div>
         <template v-else>
-          <div style="font-size: 3rem; margin-bottom: 16px; opacity: 0.4;">
-            {{ dragState.isDragging ? '📥' : '📂' }}
-          </div>
-          <p style="color: var(--muted); margin-bottom: 12px;">
-            Drag & drop CSV files, rules.py, or balance-anchors.tsv
-          </p>
-          <p style="color: var(--muted); font-size: 0.85rem; margin-bottom: 16px;">
-            CSV: Comdirect, Sparkasse | TSV: Balance snapshots
-          </p>
-          <label style="display: inline-block; padding: 8px 16px; background: var(--accent); color: white; border-radius: 4px; cursor: pointer;">
+          <h3>{{ dragState.isDragging ? 'Drop to import' : 'Drop your bank statements here' }}</h3>
+          <p>Comdirect or Sparkasse CSV files, Python rules or balance snapshots (TSV)</p>
+          <label class="action primary">
             Choose Files
-            <input type="file" accept=".csv,.py,.tsv" multiple @change="handleFileSelect" style="display: none;">
+            <input type="file" accept=".csv,.py,.tsv" multiple @change="handleFileSelect">
           </label>
         </template>
       </div>
@@ -118,6 +105,9 @@ export const ImportView = {
               Rules file has been saved. Go to the Rules page to review and run classifications.
             </div>
           </template>
+          <template v-else-if="model.lastResult.type === 'balance_anchors'">
+            <div><strong>Balance snapshots:</strong> {{ model.lastResult.snapshots_created }} added, {{ model.lastResult.snapshots_skipped }} skipped</div>
+          </template>
           <template v-else>
             <div><strong>Parser:</strong> {{ model.lastResult.parser }}</div>
             <div><strong>Account:</strong> {{ model.lastResult.account?.label }}</div>
@@ -134,13 +124,12 @@ export const ImportView = {
       </div>
 
       <div style="margin-top: 32px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-          <h3 style="font-size: 1.1rem; color: var(--muted); margin: 0;">Import History</h3>
+        <div class="section-heading">
+          <h3>Import History</h3>
           <button
             @click="actions.rebuildProjection"
             :disabled="model.rebuilding"
-            style="padding: 8px 16px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.9rem;"
-            :style="{ opacity: model.rebuilding ? 0.6 : 1 }"
+            class="action"
           >
             {{ model.rebuilding ? 'Rebuilding...' : 'Rebuild Database' }}
           </button>
@@ -160,14 +149,13 @@ export const ImportView = {
           <button
             @click="actions.importDemo"
             :disabled="model.importingDemo"
-            style="padding: 12px 24px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 1rem;"
-            :style="{ opacity: model.importingDemo ? 0.6 : 1 }"
+            class="action"
           >
             {{ model.importingDemo ? 'Importing Demo Data...' : 'Import Demo Data' }}
           </button>
         </div>
 
-        <div class="panel" style="padding: 0; overflow: hidden;">
+        <div v-else class="panel table-scroll">
           <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
             <thead>
               <tr style="background: var(--panel-bg); border-bottom: 1px solid var(--border);">
@@ -182,15 +170,16 @@ export const ImportView = {
               <tr v-for="imp in model.history" :key="imp.sequence"
                   style="border-bottom: 1px solid var(--border);"
                   :style="{ opacity: imp.enabled ? 1 : 0.5 }">
-                <td style="padding: 12px 16px; text-align: center;">
+                <td>
                   <input
                     type="checkbox"
+                    :aria-label="'Include ' + formatFilename(imp)"
                     :checked="imp.enabled"
                     @change="actions.toggleImportEntryEnabled(imp.sequence)"
                     style="cursor: pointer;"
                   >
                 </td>
-                <td style="padding: 12px 16px;">
+                <td>
                   <div style="font-weight: 500; word-break: break-word;">
                     {{ formatFilename(imp) }}
                   </div>
@@ -198,7 +187,7 @@ export const ImportView = {
                     {{ imp.warning }}
                   </div>
                 </td>
-                <td style="padding: 12px 8px;">
+                <td>
                   <span :style="{
                     display: 'inline-block',
                     padding: '2px 8px',
@@ -213,7 +202,7 @@ export const ImportView = {
                     {{ imp.type === 'ingest' ? 'CSV' : imp.type === 'rules' ? 'Rules' : 'Balance' }}
                   </span>
                 </td>
-                <td style="padding: 12px 8px; color: var(--muted); font-size: 0.85rem;">
+                <td style="color: var(--muted); font-size: 0.85rem;">
                   <template v-if="imp.type === 'ingest'">
                     <div>
                       {{ imp.parser }} → {{ imp.account_label || 'Unknown' }}
@@ -227,7 +216,7 @@ export const ImportView = {
                     Classification rules
                   </template>
                 </td>
-                <td style="padding: 12px 16px; text-align: right; color: var(--muted); font-size: 0.85rem; white-space: nowrap;">
+                <td class="text-right" style="color: var(--muted); font-size: 0.85rem;">
                   {{ formatDate(imp.timestamp) }}
                 </td>
               </tr>

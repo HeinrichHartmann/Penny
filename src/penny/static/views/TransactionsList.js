@@ -49,8 +49,8 @@ export const TransactionsList = {
         </div>
         <div class="txn-header-total">
           <div class="txn-total">
-            <span class="txn-total-label">Total:</span>
-            <span class="txn-total-value" :style="{ color: filteredTotal >= 0 ? 'var(--income-color)' : '#c1121f' }">
+            <span class="txn-total-label">{{ filteredCount < model.filteredTransactionCount ? 'Shown total:' : 'Total:' }}</span>
+            <span class="txn-total-value" :class="filteredTotal >= 0 ? 'income-color' : 'expense-color'">
               {{ formatCurrency(filteredTotal) }}
             </span>
           </div>
@@ -60,19 +60,19 @@ export const TransactionsList = {
         <table>
           <thead>
             <tr>
-              <th class="sortable-th" style="width:90px" @click="model.toggleTransactionSort('booking_date')">
+              <th class="sortable-th" @click="model.toggleTransactionSort('booking_date')">
                 Date<span class="sort-marker">{{ model.transactionSortMarker('booking_date') }}</span>
               </th>
-              <th class="sortable-th" style="width:100px" @click="model.toggleTransactionSort('account')">
+              <th class="sortable-th" @click="model.toggleTransactionSort('account')">
                 Account<span class="sort-marker">{{ model.transactionSortMarker('account') }}</span>
               </th>
               <th class="sortable-th" @click="model.toggleTransactionSort('description')">
                 Description<span class="sort-marker">{{ model.transactionSortMarker('description') }}</span>
               </th>
-              <th class="sortable-th" style="width:180px" @click="model.toggleTransactionSort('category')">
+              <th class="sortable-th" @click="model.toggleTransactionSort('category')">
                 Category<span class="sort-marker">{{ model.transactionSortMarker('category') }}</span>
               </th>
-              <th class="sortable-th text-right" style="width:100px" @click="model.toggleTransactionSort('amount_cents')">
+              <th class="sortable-th text-right" @click="model.toggleTransactionSort('amount_cents')">
                 Amount<span class="sort-marker">{{ model.transactionSortMarker('amount_cents') }}</span>
               </th>
             </tr>
@@ -85,16 +85,16 @@ export const TransactionsList = {
                   {{ tx.account }}{{ tx.subaccount ? '/' + tx.subaccount : '' }}
                 </button>
               </td>
-              <td class="desc-cell" style="font-size: 0.85rem;">{{ tx.raw_description || tx.description }}</td>
+              <td class="desc-cell" :title="tx.raw_description || tx.description" style="font-size: 0.85rem;">{{ tx.raw_description || tx.description }}</td>
               <td>
                 <span class="category-entry">
                   <span class="cat-dot" :style="{ background: model.categoryColor(tx.category) || 'var(--muted)' }"></span>
-                  <button type="button" class="breadcrumb-link mono category-cell" @click="model.applyCategorySelection(tx.category)">
+                  <button type="button" class="breadcrumb-link category-cell" :title="tx.category" @click="model.applyCategorySelection(tx.category)">
                     {{ tx.category }}
                   </button>
                 </span>
               </td>
-              <td class="text-right" :style="{ color: tx.amount_cents >= 0 ? 'var(--income-color)' : '#c1121f' }">
+              <td class="text-right" :class="tx.amount_cents >= 0 ? 'income-color' : 'expense-color'">
                 {{ formatCurrency(tx.amount_cents) }}
               </td>
             </tr>

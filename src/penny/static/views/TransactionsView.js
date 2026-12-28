@@ -12,7 +12,7 @@ export const TransactionsView = {
   },
   template: `
     <div>
-      <h2 style="font-size: 1.4rem; margin-bottom: 20px;">Transactions</h2>
+      <h2>Transactions</h2>
 
       <selector-header
         :state="model.selectorState"

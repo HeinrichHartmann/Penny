@@ -19,7 +19,7 @@ export const BalanceView = {
   },
   template: `
     <div>
-      <h2 style="font-size: 1.4rem; margin-bottom: 20px;">Account Balance History</h2>
+      <h2>Account Balance History</h2>
 
       <selector-header
         :state="model.selectorState"
@@ -31,7 +31,7 @@ export const BalanceView = {
           <div class="txn-header">
             Account Value Over Time
             <span class="sub" v-if="model.latestBalance !== null">
-              Current Balance: {{ formatCurrency(model.latestBalance) }}
+              Closing balance: {{ formatCurrency(model.latestBalance) }}
             </span>
           </div>
         </div>
@@ -50,7 +50,7 @@ export const BalanceView = {
         <p style="color: var(--muted);">Loading balance history...</p>
       </div>
 
-      <div v-if="model.valueHistory && model.valueHistory.value_points && model.valueHistory.value_points.length > 0" class="panel" style="margin-top: 20px;">
+      <div v-if="model.valueHistory && model.valueHistory.value_points && model.valueHistory.value_points.length > 0" class="panel" style="margin-top: 20px; overflow-x: auto;">
         <div class="txn-header">
           Recorded Balance Snapshots
           <span class="sub">{{ model.valueHistory.balance_snapshots ? model.valueHistory.balance_snapshots.length : 0 }} snapshots</span>

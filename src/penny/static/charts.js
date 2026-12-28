@@ -69,6 +69,7 @@ export const createChartManager = ({
     }
     treemapChart.setOption(
       {
+        animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         color: PALETTE,
         tooltip: {
           formatter: (p) => `${p.name}<br/>${formatCurrency(p.value)}`,
@@ -122,6 +123,7 @@ export const createChartManager = ({
 
     sankeyChart.setOption(
       {
+        animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         color: PALETTE,
         tooltip: {
           formatter: (p) =>
@@ -188,10 +190,11 @@ export const createChartManager = ({
 
     breakoutChart.setOption(
       {
+        animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         color: PALETTE,
         animationDuration: 200,
         animationDurationUpdate: 200,
-        grid: { left: 64, right: 24, top: 48, bottom: 52, containLabel: false },
+        grid: { left: 108, right: 24, top: 48, bottom: 52, containLabel: false },
         legend: {
           top: 6,
           type: 'scroll',

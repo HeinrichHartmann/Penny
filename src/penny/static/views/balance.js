@@ -380,6 +380,7 @@ export const createBalanceViewState = ({
 
     balanceChart.setOption(
       {
+        animation: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         color: PALETTE,
         tooltip: {
           trigger: 'axis',
@@ -462,11 +463,11 @@ export const createBalanceViewState = ({
           },
         },
         grid: {
-          left: 80,
+          left: 8,
           right: 24,
           top: 48,
-          bottom: 52,
-          containLabel: false,
+          bottom: 28,
+          containLabel: true,
         },
         xAxis: {
           type: 'time',

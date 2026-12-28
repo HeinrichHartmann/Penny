@@ -1,4 +1,5 @@
 import { createAccountsViewState } from './accounts.js';
+import { formatCurrency } from '../utils/format.js';
 
 export const AccountsView = {
   name: 'AccountsView',
@@ -77,11 +78,6 @@ export const AccountsView = {
       }
     };
 
-    const formatCurrency = (cents) => {
-      if (cents === null || cents === undefined) return null;
-      return (cents / 100).toFixed(2);
-    };
-
     return {
       editingAccountId,
       editingAccountData,
@@ -99,8 +95,8 @@ export const AccountsView = {
   },
   template: `
     <div>
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px;">
-        <h2 style="font-size: 1.4rem; margin: 0;">Accounts</h2>
+      <div class="section-heading">
+        <h2>Accounts</h2>
         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem;">
           <input
             type="checkbox"
@@ -120,7 +116,7 @@ export const AccountsView = {
         <p style="color: var(--muted);">No accounts imported yet. Import CSVs to see your accounts here.</p>
       </div>
 
-      <div v-else style="display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px;">
+      <div v-else style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 16px;">
         <div v-for="acc in model.accounts" :key="acc.id"
           :class="['panel', 'account-card', filters.accounts.includes(acc.id) ? 'active' : 'inactive']"
           :style="{
@@ -178,12 +174,12 @@ export const AccountsView = {
             <div style="display: flex; gap: 8px;">
               <button
                 @click="saveAccountMetadata(acc.id)"
-                style="padding: 6px 16px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85rem;">
+                class="action primary">
                 Save Metadata
               </button>
               <button
                 @click="cancelEditingAccount"
-                style="padding: 6px 16px; background: var(--muted); color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85rem;">
+                class="action">
                 Cancel
               </button>
             </div>
@@ -228,12 +224,12 @@ export const AccountsView = {
             <div style="display: flex; gap: 8px;">
               <button
                 @click="saveBalanceSnapshot(acc.id)"
-                style="padding: 6px 16px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85rem;">
+                class="action primary">
                 Save Balance
               </button>
               <button
                 @click="cancelRecordingBalance"
-                style="padding: 6px 16px; background: var(--muted); color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85rem;">
+                class="action">
                 Cancel
               </button>
             </div>
@@ -241,24 +237,17 @@ export const AccountsView = {
 
           <div v-else>
             <div style="display: flex; align-items: flex-start; gap: 16px; margin-bottom: 16px;">
-              <div
+              <button
+                class="account-toggle"
+                :aria-label="'Include ' + (acc.display_name || acc.bank + ' #' + acc.id)"
+                :aria-pressed="filters.accounts.includes(acc.id)"
                 @click="toggleAccount(acc.id)"
-                :style="{
-                  width: '56px',
-                  height: '56px',
-                  borderRadius: '8px',
-                  background: filters.accounts.includes(acc.id) ? 'linear-gradient(135deg, #845b31 0%, #6b4a29 100%)' : '#e8dcc8',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '1.5rem',
-                  transition: 'all 0.2s',
-                  flexShrink: 0,
-                  cursor: 'pointer',
-                  boxShadow: filters.accounts.includes(acc.id) ? '0 4px 12px rgba(132, 91, 49, 0.3)' : 'none'
-                }">
-                {{ filters.accounts.includes(acc.id) ? '💳' : '🔒' }}
-              </div>
+              >
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <rect x="2" y="4" width="16" height="12" rx="2"/>
+                  <path d="M2 8h16M5 12h4"/>
+                </svg>
+              </button>
               <div style="flex: 1; min-width: 0;">
                 <div style="font-weight: 600; font-size: 1rem; margin-bottom: 4px; display: flex; align-items: center; gap: 8px;">
                   <span
@@ -278,15 +267,15 @@ export const AccountsView = {
                 <div v-if="acc.holder" style="font-size: 0.75rem; color: var(--muted); margin-bottom: 4px;">
                   {{ acc.holder }}
                 </div>
-                <div style="display: flex; gap: 16px; font-size: 0.75rem; color: var(--muted);">
+                <div style="display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.8rem; color: var(--muted);">
                   <span>{{ acc.transaction_count }} transactions</span>
                   <span>{{ acc.balance_snapshot_count }} balance snapshots</span>
                   <span v-if="acc.subaccounts?.length">
                     {{ acc.subaccounts.join(', ') }}
                   </span>
                 </div>
-                <div v-if="acc.balance_cents !== null && acc.balance_cents !== undefined" style="font-size: 0.85rem; margin-top: 8px; padding: 6px 10px; background: #f5f0e8; border-radius: 4px;">
-                  <strong>Balance:</strong> €{{ formatCurrency(acc.balance_cents) }}
+                <div v-if="acc.balance_cents !== null && acc.balance_cents !== undefined" style="margin-top: 12px;">
+                  <strong>Balance:</strong> {{ formatCurrency(acc.balance_cents) }}
                   <span v-if="acc.balance_date" style="color: var(--muted); margin-left: 8px;">
                     ({{ acc.balance_date }})
                   </span>
@@ -300,20 +289,20 @@ export const AccountsView = {
             <div style="display: flex; gap: 8px; margin-top: 12px;">
               <button
                 @click="startEditingAccount(acc)"
-                style="flex: 1; padding: 6px 12px; background: #e8dcc8; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8rem;">
-                ✏️ Edit Metadata
+                class="action">
+                Edit Metadata
               </button>
               <button
                 @click="startRecordingBalance(acc)"
-                style="flex: 1; padding: 6px 12px; background: #e8dcc8; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8rem;">
-                💰 Record Balance
+                class="action">
+                Record Balance
               </button>
             </div>
             <div v-if="!acc.hidden" style="display: flex; gap: 8px; margin-top: 8px;">
               <button
                 @click="hideAccount(acc.id)"
-                style="width: 100%; padding: 6px 12px; background: #d4c4b0; border: none; border-radius: 4px; cursor: pointer; font-size: 0.8rem; color: #6b4a29;">
-                🗄️ Archive Account
+                class="action">
+                Archive Account
               </button>
             </div>
           </div>

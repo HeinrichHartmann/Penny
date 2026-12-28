@@ -27,7 +27,7 @@ export const RulesView = {
   },
   template: `
     <div>
-      <h2 style="font-size: 1.4rem; margin-bottom: 20px;">Classification Rules</h2>
+      <h2>Classification Rules</h2>
 
       <div class="panel" style="padding: 12px 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
         <div style="flex: 1; min-width: 200px;">
@@ -38,22 +38,14 @@ export const RulesView = {
           <button
             @click="actions.reloadRulesView"
             :disabled="model.loading"
-            style="padding: 6px 12px; background: var(--panel-bg); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; font-size: 0.85rem;"
+            class="action"
             title="Reload from disk">
             {{ model.loading ? 'Loading...' : 'Reload' }}
           </button>
           <button
             @click="actions.saveRulesContent"
             :disabled="model.saving || !model.hasChanges"
-            :style="{
-              padding: '6px 12px',
-              background: model.hasChanges ? 'var(--accent)' : 'var(--panel-bg)',
-              color: model.hasChanges ? 'white' : 'var(--muted)',
-              border: model.hasChanges ? 'none' : '1px solid var(--border)',
-              borderRadius: '4px',
-              cursor: model.hasChanges ? 'pointer' : 'not-allowed',
-              fontSize: '0.85rem'
-            }"
+            class="action primary"
             title="Save changes">
             {{ model.saving ? 'Saving...' : 'Save' }}
           </button>
@@ -87,6 +79,7 @@ export const RulesView = {
           :value="model.content"
           @input="actions.updateRulesDraft($event.target.value)"
           style="width: 100%; height: 400px; padding: 16px; border: none; resize: vertical; font-family: 'SF Mono', Monaco, Consolas, monospace; font-size: 13px; line-height: 1.5; background: var(--panel-bg); color: var(--text); outline: none;"
+          aria-label="Classification rules"
           spellcheck="false"
         ></textarea>
       </div>
@@ -102,12 +95,12 @@ export const RulesView = {
           <button
             @click="actions.runClassification"
             :disabled="model.running"
-            style="padding: 6px 12px; background: var(--accent); color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85rem;">
+            class="action primary">
             {{ model.running ? 'Running...' : 'Run Classification' }}
           </button>
         </div>
 
-        <div v-if="model.stats" style="display: flex; gap: 16px; margin-bottom: 12px; padding: 12px; background: var(--bg); border-radius: 6px;">
+        <div v-if="model.stats" style="display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; padding: 12px; background: var(--bg); border-radius: 6px;">
           <div>
             <span style="color: var(--muted); font-size: 0.75rem;">Rules</span>
             <div style="font-size: 1.1rem; font-weight: 600;">{{ model.stats.rules_count }}</div>

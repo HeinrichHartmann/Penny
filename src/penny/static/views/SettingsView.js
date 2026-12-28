@@ -5,7 +5,7 @@ export const SettingsView = {
   },
   template: `
     <div>
-      <h2 style="font-size: 1.4rem; margin-bottom: 20px;">Settings</h2>
+      <h2>Settings</h2>
 
       <div class="panel" style="padding: 24px;">
         <h3 style="font-size: 1rem; font-weight: 600; margin-bottom: 16px; color: var(--ink);">Data Processing</h3>

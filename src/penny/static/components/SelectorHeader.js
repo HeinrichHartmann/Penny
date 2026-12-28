@@ -29,6 +29,7 @@ export const SelectorHeader = {
             :value="state.searchQuery"
             @input="actions.updateSearchQuery($event.target.value)"
             placeholder="Search description"
+            aria-label="Search description"
           >
         </section>
 
@@ -39,6 +40,7 @@ export const SelectorHeader = {
               :key="acc.id"
               type="button"
               @click="actions.toggleAccount(acc.id)"
+              :aria-pressed="state.filters.accounts.includes(acc.id)"
               :class="['selector-account-chip', state.filters.accounts.includes(acc.id) ? 'active' : '']"
             >
               <span class="selector-account-icon" aria-hidden="true">
@@ -86,6 +88,7 @@ export const SelectorHeader = {
                 </span>
                 <select
                   class="selector-category-native"
+                  aria-label="Choose narrower category"
                   :value="state.categorySelectValue"
                   @change="actions.updateCategorySelectValue($event.target.value); actions.applyCategorySelection($event.target.value || null)"
                   :disabled="state.nextCategoryOptions.length === 0"

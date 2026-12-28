@@ -53,11 +53,12 @@ export const SidebarNav = {
   },
   template: `
     <aside class="sidebar">
-      <nav class="sidebar-nav">
+      <nav class="sidebar-nav" aria-label="Main">
         <h1 class="sidebar-title">Penny</h1>
         <button
           v-for="item in primaryItems"
           :key="item.id"
+          :aria-current="view === item.id ? 'page' : null"
           @click="$emit('navigate', item.id)"
           :class="['nav-item', view === item.id ? 'active' : '']"
         >
@@ -67,10 +68,11 @@ export const SidebarNav = {
           <span class="nav-label">{{ item.label }}</span>
         </button>
       </nav>
-      <nav class="sidebar-footer">
+      <nav class="sidebar-footer" aria-label="Preferences">
         <button
           v-for="item in footerItems"
           :key="item.id"
+          :aria-current="view === item.id ? 'page' : null"
           @click="$emit('navigate', item.id)"
           :class="['nav-item', view === item.id ? 'active' : '']"
         >

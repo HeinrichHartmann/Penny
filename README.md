@@ -30,6 +30,8 @@ The database is a derived projection—you can rebuild it from your archived imp
 
 ## Views
 
+[Browse the full UI gallery, including narrow layouts](docs/screenshots/README.md)
+
 <p align="center">
   <img src="docs/screenshots/import.png" width="45%" alt="Import" />
   <img src="docs/screenshots/accounts.png" width="45%" alt="Accounts" />
