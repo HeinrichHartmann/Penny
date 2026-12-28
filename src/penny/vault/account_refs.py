@@ -86,6 +86,7 @@ def build_account_refs(config: VaultConfig, *, validate: bool = False) -> Accoun
     entries = Ledger(config.path).read_entries()
     refs = AccountRefs()
     by_identity: dict[tuple[str, str], int] = {}
+    hidden: set[int] = set()
     next_ref = 0
 
     def allocate(identities: list[tuple[str, str]], sequence: int) -> int:
@@ -103,6 +104,10 @@ def build_account_refs(config: VaultConfig, *, validate: bool = False) -> Accoun
             resolved: list[int] = []
             for identity in _detect_identity(config, entry):
                 ref = by_identity.get(identity)
+                # Legacy imports allocated a new ID after a hide. Preserve those
+                # IDs so subsequent mutations still address the original accounts.
+                if ref in hidden and not entry.record.get("include_hidden_accounts"):
+                    ref = None
                 if ref is None:
                     ref = allocate([identity], entry.sequence)
                 resolved.append(ref)
@@ -119,9 +124,8 @@ def build_account_refs(config: VaultConfig, *, validate: bool = False) -> Accoun
                 )
             elif kind == "account_hidden":
                 ref = _entity_ref(record)
-                for identity in refs.identities.get(ref, set()):
-                    if by_identity.get(identity) == ref:
-                        del by_identity[identity]
+                if ref is not None:
+                    hidden.add(ref)
 
     if validate:
         _validate(entries, refs)

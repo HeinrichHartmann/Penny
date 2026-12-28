@@ -129,6 +129,7 @@ def _publish(
             "parser_version": f"{parser.bank}@1",
             "app_version": APP_VERSION,
             "content_hash": content_hash,
+            "include_hidden_accounts": True,
         },
     )
 

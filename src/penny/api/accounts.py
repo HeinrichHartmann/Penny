@@ -269,7 +269,7 @@ async def record_balance_snapshot(account_id: int, request: BalanceSnapshotReque
         account_id,
         anchor_date=snapshot_date,
         balance_cents=request.balance_cents,
-        note=request.note,
+        note=balance_record["note"],
         source="manual",
         ledger_sequence=sequence,
     )

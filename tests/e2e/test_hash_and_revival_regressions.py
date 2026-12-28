@@ -94,6 +94,45 @@ def test_duplicate_index_is_identical_live_and_rebuilt(config, client):
 # --- 2. mutations survive while another source remains --------------------------------------
 
 
+def test_zero_balance_without_note_survives_replay(client, config):
+    upload(client, "20260101-0001", JAN)
+    account = list_accounts()[0]
+    response = client.post(
+        f"/api/accounts/{account.id}/balance",
+        json={"balance_cents": 0, "balance_date": "2026-03-01"},
+    )
+    assert response.is_success
+    live = capture_state(**SCOPE)
+    assert live["anchors"][f"{ACCOUNT}@2026-03-01"]["balance_cents"] == 0
+    replay_vault(config)
+    assert_states_equal(live, capture_state(**SCOPE))
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_later_statement_preserves_archive_identity_policy(client, config, legacy, monkeypatch):
+    upload(client, "20260101-0001", JAN)
+    account = list_accounts()[0]
+    assert client.delete(f"/api/accounts/{account.id}").is_success
+    if legacy:
+        append = Ledger.append_entry
+
+        def append_legacy(ledger, entry):
+            entry.record.pop("include_hidden_accounts", None)
+            append(ledger, entry)
+
+        monkeypatch.setattr(Ledger, "append_entry", append_legacy)
+    upload(client, "20260201-0001", FEB)
+    live = capture_state(**SCOPE)
+    expected = [(account.id, True)]
+    if legacy:
+        expected.append((account.id + 1, False))
+    assert sorted((a.id, a.hidden) for a in list_accounts(include_hidden=True)) == expected
+    assert live["totals"]["raw"]["count"] == 2
+    replay_vault(config)
+    assert sorted((a.id, a.hidden) for a in list_accounts(include_hidden=True)) == expected
+    assert_states_equal(live, capture_state(**SCOPE))
+
+
 def _jan_rename_snapshot_feb(client: TestClient) -> int:
     upload(client, "20260101-0001", JAN)
     account_id = list_accounts(include_hidden=True)[0].id
