@@ -18,6 +18,7 @@
       v-if="view === 'import'"
       :key="`import-${appDataVersion}`"
       :model="importModel"
+      :accounts="accountsModel.accounts"
       :actions="importViewActions"
     ></import-view>
 

@@ -105,28 +105,30 @@ export const ReportView = {
   },
   template: `
     <div>
-      <h2>Report</h2>
-
       <selector-header
+        heading="Report"
         :state="model.selectorState"
         :actions="model.selectorActions"
       ></selector-header>
 
       <div class="summary-grid" v-if="model.summary">
-        <div class="panel summary-card">
+        <div class="summary-card">
           <div class="label">Expenses</div>
-          <div class="value expense-color">{{ formatCurrency(model.summary.expense.total_cents) }}</div>
+          <div class="value">{{ formatCurrency(model.summary.expense.total_cents) }}</div>
           <div class="sub">{{ model.summary.expense.count }} {{ model.summary.expense.count === 1 ? 'transaction' : 'transactions' }}</div>
         </div>
-        <div class="panel summary-card">
+        <div class="summary-card">
           <div class="label">Income</div>
-          <div class="value income-color">{{ formatCurrency(model.summary.income.total_cents) }}</div>
+          <div class="value">{{ formatCurrency(model.summary.income.total_cents) }}</div>
           <div class="sub">{{ model.summary.income.count }} {{ model.summary.income.count === 1 ? 'transaction' : 'transactions' }}</div>
         </div>
-        <div class="panel summary-card">
-          <div class="label">Net Flow</div>
+        <div class="summary-card">
+          <div class="label">Net cash flow</div>
           <div class="value" :class="model.summary.net_flow >= 0 ? 'income-color' : 'expense-color'">
             {{ formatCurrency(model.summary.net_flow) }}
+          </div>
+          <div class="sub" v-if="model.summary.income.total_cents > 0">
+            {{ (100 * model.summary.net_flow / model.summary.income.total_cents).toFixed(1) }}% of income
           </div>
         </div>
       </div>
@@ -416,8 +418,10 @@ export const ReportView = {
               @click="model.applyCategorySelection(row.category)"
               :class="['pivot-row', model.selectedMatchesCategory(row.category) ? 'active' : '']">
               <td>
-                <span class="cat-dot" :style="{ background: model.categoryColor(row.category) || 'var(--muted)' }"></span>
-                <span class="mono">{{ row.category }}</span>
+                <span class="category-entry">
+                  <span class="cat-dot" :style="{ background: model.categoryColor(row.category) || 'var(--muted)' }"></span>
+                  <span class="mono">{{ row.category }}</span>
+                </span>
               </td>
               <td>{{ row.txn_count }}</td>
               <td class="share-cell">{{ Math.round(row.share * 100) }}%</td>

@@ -9,14 +9,16 @@ export const SelectorHeader = {
     DateFilterPanel,
   },
   props: {
+    heading: { type: String, required: true },
     state: { type: Object, required: true },
     actions: { type: Object, required: true },
   },
   template: `
-    <div class="panel selector-header">
+    <div class="selector-header">
       <div class="selector-layout">
         <section class="selector-row selector-row-dates">
           <date-filter-panel
+            :heading="heading"
             :state="state"
             :actions="actions"
           />

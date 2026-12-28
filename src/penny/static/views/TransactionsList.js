@@ -39,7 +39,7 @@ export const TransactionsList = {
     };
   },
   template: `
-    <div class="panel transactions-panel">
+    <div class="transactions-panel">
       <div class="txn-header-bar">
         <div class="txn-header-main">
           <div class="txn-header">
@@ -94,7 +94,7 @@ export const TransactionsList = {
                   </button>
                 </span>
               </td>
-              <td class="text-right" :class="tx.amount_cents >= 0 ? 'income-color' : 'expense-color'">
+              <td class="text-right" :class="{ 'income-color': tx.amount_cents > 0 }">
                 {{ formatCurrency(tx.amount_cents) }}
               </td>
             </tr>

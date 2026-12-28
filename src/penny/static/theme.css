@@ -1,0 +1,37 @@
+@import "@fontsource-variable/inter/wght.css";
+@import "@fontsource-variable/source-serif-4/wght.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+
+/* Shared UI theme. Override these properties on :root to preview alternatives. */
+:root {
+  --font-ui: "Inter Variable", system-ui, sans-serif;
+  --heading: "Source Serif 4 Variable", Georgia, serif;
+  --font-mono: "IBM Plex Mono", Menlo, monospace;
+  --font-figures: var(--font-ui);
+  --body-size: 0.9rem;
+  --body-leading: 1.45;
+  --title-size: clamp(1.6rem, 2.2vw, 1.85rem);
+  --figure-size: clamp(1.2rem, 1.85vw, 1.7rem);
+  --numeric-style: tabular-nums lining-nums;
+
+  --bg: #f7f7f4;
+  --panel: #fff;
+  --ink: #202824;
+  --muted: #626c66;
+  --line: #e5e7e2;
+  --line-soft: #ebece5;
+  --line-strong: #b6bcb2;
+  --hover: #efeee8;
+  --accent: #204e40;
+  --accent-hover: #1d4337;
+  --accent-soft: #e6eee8;
+  --accent-line: #b4cabc;
+  --on-accent: white;
+  --expense-color: #a05240;
+  --income-color: #216448;
+
+  --panel-bg: var(--panel);
+  --surface: var(--panel);
+  --border: var(--line);
+  --text: var(--ink);
+}

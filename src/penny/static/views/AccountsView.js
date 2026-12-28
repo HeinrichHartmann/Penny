@@ -274,10 +274,10 @@ export const AccountsView = {
                     {{ acc.subaccounts.join(', ') }}
                   </span>
                 </div>
-                <div v-if="acc.balance_cents !== null && acc.balance_cents !== undefined" style="margin-top: 12px;">
-                  <strong>Balance:</strong> {{ formatCurrency(acc.balance_cents) }}
-                  <span v-if="acc.balance_date" style="color: var(--muted); margin-left: 8px;">
-                    ({{ acc.balance_date }})
+                <div v-if="acc.estimated_balance_cents != null" style="margin-top: 12px;">
+                  <strong>Balance:</strong> {{ formatCurrency(acc.estimated_balance_cents) }}
+                  <span style="color: var(--muted); margin-left: 8px;">
+                    Data through {{ acc.estimated_balance_date }}
                   </span>
                 </div>
                 <div v-if="acc.notes" style="font-size: 0.75rem; color: var(--muted); margin-top: 8px; font-style: italic;">

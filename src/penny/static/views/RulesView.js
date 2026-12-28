@@ -32,7 +32,7 @@ export const RulesView = {
       <div class="panel" style="padding: 12px 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
         <div style="flex: 1; min-width: 200px;">
           <div style="font-size: 0.75rem; color: var(--muted); margin-bottom: 2px;">Rules File</div>
-          <div style="font-family: monospace; font-size: 0.85rem; word-break: break-all;">{{ model.path }}</div>
+          <div style="font-family: var(--font-mono); font-size: 0.85rem; word-break: break-all;">{{ model.path }}</div>
         </div>
         <div style="display: flex; gap: 8px;">
           <button
@@ -68,7 +68,7 @@ export const RulesView = {
 
       <div v-else-if="!model.exists" class="panel" style="padding: 40px; text-align: center;">
         <p style="color: var(--muted); margin-bottom: 12px;">No rules file found at:</p>
-        <p style="font-family: monospace; font-size: 0.85rem;">{{ model.path }}</p>
+        <p style="font-family: var(--font-mono); font-size: 0.85rem;">{{ model.path }}</p>
         <p style="color: var(--muted); margin-top: 12px; font-size: 0.85rem;">
           Create a rules.py file to define classification rules.
         </p>
@@ -78,7 +78,7 @@ export const RulesView = {
         <textarea
           :value="model.content"
           @input="actions.updateRulesDraft($event.target.value)"
-          style="width: 100%; height: 400px; padding: 16px; border: none; resize: vertical; font-family: 'SF Mono', Monaco, Consolas, monospace; font-size: 13px; line-height: 1.5; background: var(--panel-bg); color: var(--text); outline: none;"
+          style="width: 100%; height: 400px; padding: 16px; border: none; resize: vertical; font-family: var(--font-mono); font-size: 13px; line-height: 1.5; background: var(--panel-bg); color: var(--text);"
           aria-label="Classification rules"
           spellcheck="false"
         ></textarea>
@@ -111,11 +111,11 @@ export const RulesView = {
           </div>
           <div>
             <span style="color: var(--muted); font-size: 0.75rem;">Matched</span>
-            <div style="font-size: 1.1rem; font-weight: 600; color: #0a0;">{{ model.stats.matched_count }}</div>
+            <div class="income-color" style="font-size: 1.1rem; font-weight: 600;">{{ model.stats.matched_count }}</div>
           </div>
           <div>
             <span style="color: var(--muted); font-size: 0.75rem;">Unmatched</span>
-            <div style="font-size: 1.1rem; font-weight: 600; color: #c60;">{{ model.stats.unmatched_count }}</div>
+            <div class="expense-color" style="font-size: 1.1rem; font-weight: 600;">{{ model.stats.unmatched_count }}</div>
           </div>
           <div>
             <span style="color: var(--muted); font-size: 0.75rem;">Time</span>
@@ -127,7 +127,7 @@ export const RulesView = {
           Running classification...
         </div>
 
-        <div v-else-if="model.logs.length > 0" style="max-height: 300px; overflow-y: auto; font-family: 'SF Mono', Monaco, Consolas, monospace; font-size: 12px; line-height: 1.6; background: #1a1a1a; color: #ccc; padding: 12px; border-radius: 6px;">
+        <div v-else-if="model.logs.length > 0" style="max-height: 300px; overflow-y: auto; font-family: var(--font-mono); font-size: 12px; line-height: 1.6; background: #1a1a1a; color: #ccc; padding: 12px; border-radius: 6px;">
           <div
             v-for="(log, index) in model.logs"
             :key="index"

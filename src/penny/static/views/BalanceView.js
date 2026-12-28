@@ -19,9 +19,8 @@ export const BalanceView = {
   },
   template: `
     <div>
-      <h2>Account Balance History</h2>
-
       <selector-header
+        heading="Account Balance History"
         :state="model.selectorState"
         :actions="model.selectorActions"
       ></selector-header>

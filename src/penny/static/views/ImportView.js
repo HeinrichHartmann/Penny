@@ -1,10 +1,17 @@
 import { createImportViewState } from './import.js';
+import { formatCurrency } from '../utils/format.js';
 
 export const ImportView = {
   name: 'ImportView',
   props: {
+    accounts: { type: Array, required: true },
     model: { type: Object, required: true },
     actions: { type: Object, required: true },
+  },
+  computed: {
+    estimatedAccounts() {
+      return this.accounts.filter(acc => !acc.hidden && acc.estimated_balance_cents != null);
+    },
   },
   setup(props) {
     const {
@@ -60,6 +67,7 @@ export const ImportView = {
       handleDrop,
       handleFileSelect,
       formatDate,
+      formatCurrency,
       formatFilename,
       formatBalanceDetails,
     };
@@ -67,6 +75,14 @@ export const ImportView = {
   template: `
     <div>
       <h2>Import</h2>
+
+      <div v-if="estimatedAccounts.length" class="summary-grid">
+        <div v-for="acc in estimatedAccounts" :key="acc.id" class="summary-card">
+          <div class="label">{{ acc.label }}</div>
+          <div class="value">{{ formatCurrency(acc.estimated_balance_cents) }}</div>
+          <div class="sub">Balance · Data through {{ acc.estimated_balance_date }}</div>
+        </div>
+      </div>
 
       <div
         class="panel import-drop"

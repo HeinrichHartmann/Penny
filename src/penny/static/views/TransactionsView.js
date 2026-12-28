@@ -12,9 +12,8 @@ export const TransactionsView = {
   },
   template: `
     <div>
-      <h2>Transactions</h2>
-
       <selector-header
+        heading="Transactions"
         :state="model.selectorState"
         :actions="model.selectorActions"
       ></selector-header>

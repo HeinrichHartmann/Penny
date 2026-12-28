@@ -17,11 +17,13 @@ test('demo import journey keeps core views populated', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Import History' })).toBeVisible();
   await expect(importDemoButton).toHaveCount(0);
   await expect(page.getByText('balance-anchors.tsv')).toBeVisible();
+  await expect(page.getByText('Balance · Data through 2024-03-29', { exact: true })).toBeVisible();
+  const estimate = await page.locator('.summary-card .value').innerText();
   await expect(page.getByText(/rules\.py$/)).toBeVisible();
 
   await page.getByRole('button', { name: 'Accounts' }).click();
   await expect(page.getByRole('heading', { name: 'Accounts', exact: true })).toBeVisible();
-  await expect.soft(page.getByText('Balance:').first()).toBeVisible({ timeout: uiTimeoutMs });
+  await expect(page.locator('.account-card').first()).toContainText(`Balance: ${estimate}`);
   await expect.soft(page.getByText(/\b[1-9]\d* transactions\b/).first()).toBeVisible({ timeout: uiTimeoutMs });
 
   await page.getByRole('button', { name: 'Rules' }).click();
@@ -52,7 +54,7 @@ test('demo import journey keeps core views populated', async ({ page }) => {
   await expect.soft(page.locator('input[type="date"]').nth(1)).toHaveValue('2022-12-31', { timeout: uiTimeoutMs });
   await expect.soft(firstTransactionDate()).toContainText('2022-12-29', { timeout: uiTimeoutMs });
 
-  await page.getByRole('button', { name: 'All', exact: true }).first().click();
+  await page.getByRole('button', { name: 'All dates', exact: true }).click();
   await page.getByPlaceholder('Search description').fill('Sparen');
   await expect.soft(page.locator('tbody tr').first()).toBeVisible({ timeout: uiTimeoutMs });
   await expect.soft(page.getByText('Showing 1-24 of 24')).toBeVisible({ timeout: uiTimeoutMs });
