@@ -1,3 +1,5 @@
+from datetime import date, timedelta
+
 from click.testing import CliRunner
 from fastapi.testclient import TestClient
 
@@ -6,6 +8,38 @@ from penny.cli import main
 from penny.server import app
 from penny.vault import VaultConfig
 from penny.vault.ledger import Ledger
+from tests.vault_builders import comdirect_filename, comdirect_statement
+
+
+def test_current_balance_includes_only_post_snapshot_bookings_through_today(fresh_runtime):
+    VaultConfig(fresh_runtime.vault_dir).initialize()
+    today = date.today()
+    yesterday = today - timedelta(days=1)
+    statement = comdirect_statement(
+        [
+            (yesterday.strftime("%d.%m.%Y"), "Already included", "99,00"),
+            (today.strftime("%d.%m.%Y"), "Debit", "-12,00"),
+            (today.strftime("%d.%m.%Y"), "Credit", "2,00"),
+            ((today + timedelta(days=1)).strftime("%d.%m.%Y"), "Future", "40,00"),
+        ]
+    )
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/import", files={"file": (comdirect_filename("20260331-1354"), statement)}
+        )
+        assert response.status_code == 200
+        account = client.get("/api/accounts").json()["accounts"][0]
+        assert account["estimated_balance_cents"] is None
+        response = client.post(
+            f"/api/accounts/{account['id']}/balance",
+            json={"balance_date": yesterday.isoformat(), "balance_cents": 1000},
+        )
+        assert response.json()["estimated_balance_cents"] == 0
+        account = client.get("/api/accounts").json()["accounts"][0]
+        assert account["estimated_balance_cents"] == 0
+        assert account["estimated_balance_date"] == today.isoformat()
+        assert account["balance_cents"] == 1000
+        assert account["balance_date"] == yesterday.isoformat()
 
 
 def test_accounts_cli_add_list_remove():

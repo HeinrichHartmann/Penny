@@ -44,14 +44,12 @@ def _get_latest_balance_anchor(account_id: int) -> dict | None:
     from penny.sql import get_latest_balance_anchor_sql
 
     conn = get_db()
-    row = conn.execute(get_latest_balance_anchor_sql(), (account_id,)).fetchone()
+    row = conn.execute(
+        get_latest_balance_anchor_sql(),
+        {"account_id": account_id, "today": date.today().isoformat()},
+    ).fetchone()
     conn.close()
-    if row is None:
-        return None
-    return {
-        "balance_cents": row["balance_cents"],
-        "anchor_date": row["anchor_date"],
-    }
+    return dict(row) if row else None
 
 
 def _get_last_transaction_date(account_id: int) -> str | None:
@@ -81,6 +79,12 @@ def _account_to_dict(
         "notes": account.notes,
         "balance_cents": latest_balance["balance_cents"] if latest_balance else None,
         "balance_date": latest_balance["anchor_date"] if latest_balance else None,
+        "estimated_balance_cents": latest_balance["estimated_balance_cents"]
+        if latest_balance
+        else None,
+        "estimated_balance_date": latest_balance["estimated_balance_date"]
+        if latest_balance
+        else None,
         "balance_snapshot_count": balance_snapshot_count,
         "subaccounts": list(account.subaccounts.keys()),
         "transaction_count": transaction_count,
