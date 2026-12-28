@@ -355,6 +355,22 @@ def test_reconciliation_against_an_anchor(fresh_runtime):
 # --- restart ------------------------------------------------------------------------------
 
 
+def test_removing_transfer_predicate_restores_both_legs(fresh_runtime):
+    VaultConfig(fresh_runtime.vault_dir).initialize()
+    client = TestClient(app)
+    for name in (STATEMENTS[0], STATEMENTS[2]):
+        _post_file(client, name, (GOLDEN / name).read_bytes())
+    scope = {"balance_date": date(2026, 3, 1)}
+    assert len(capture_state(**scope)["transfer_groups"]) == 1
+    rules = b'from penny.classify import rule\n@rule("Review")\ndef all_rows(tx): return True\n'
+    _post_file(client, "rules.py", rules)
+    live = capture_state(**scope)
+    assert live["transfer_groups"] == {}
+    assert live["totals"]["neutralized"] == live["totals"]["raw"]
+    assert client.post("/api/rebuild").is_success
+    assert capture_state(**scope) == live
+
+
 def test_neutralized_totals_survive_a_rebuild(golden):
     """A restarted vault must report the same neutralized totals as the live one."""
     from penny.vault import replay_vault

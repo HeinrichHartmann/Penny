@@ -83,6 +83,9 @@ def run_full_classification(
         transfer_groups = transfer_result.groups_found
         transfer_linked = transfer_result.grouped_entries
         transfer_standalone = transfer_result.standalone_entries
+    elif persist:
+        # Removing the transfer predicate must also remove the previous links.
+        apply_groups({})
 
     return PipelineResult(
         matched_count=result.matched_count,
