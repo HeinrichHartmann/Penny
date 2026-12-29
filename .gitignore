@@ -41,3 +41,5 @@ TASKS.md
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+.cl9/
+.claude/settings.local.json
