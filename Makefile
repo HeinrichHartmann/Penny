@@ -61,7 +61,7 @@ python-dev-install:
 	uv sync --group dev
 
 # Install the standalone Penny CLI tool from this checkout
-install:
+install: frontend-build
 	uv tool install --reinstall --force .
 
 # Install development dependencies including briefcase

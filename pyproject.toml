@@ -23,6 +23,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/penny"]
+# The Vite bundle is gitignored; ship it anyway (run `make frontend-build` first).
+artifacts = ["src/penny/static/dist/**"]
 
 # Briefcase configuration for native app packaging
 [tool.briefcase]
