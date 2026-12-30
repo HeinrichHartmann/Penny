@@ -8,7 +8,7 @@ dependencies = [
     "click>=8.1.8",
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.34.0",
-    "toga>=0.4.0",
+    "toga>=0.5.0",
     "python-multipart>=0.0.22",
     "pandas>=3.0.2",
 ]
@@ -41,7 +41,7 @@ sources = ["src/penny"]
 requires = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.34.0",
-    "toga>=0.4.0",
+    "toga>=0.5.0",
 ]
 
 [tool.briefcase.app.penny.macOS]

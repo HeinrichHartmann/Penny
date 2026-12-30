@@ -66,7 +66,7 @@ class PennyApp(toga.App):
 
         # Status label
         self.status_label = toga.Label(
-            "Starting server...", style=Pack(padding=(20, 10), text_align=CENTER)
+            "Starting server...", style=Pack(margin=(20, 10), text_align=CENTER)
         )
 
         # Open Dashboard button
@@ -74,12 +74,12 @@ class PennyApp(toga.App):
             "Open Dashboard",
             on_press=self.open_dashboard,
             enabled=False,
-            style=Pack(padding=10, width=200),
+            style=Pack(margin=10, width=200),
         )
 
         # URL display (instance variable so we can update it)
         self.url_label = toga.Label(
-            self.url, style=Pack(padding=(20, 10), text_align=CENTER, color="#888888")
+            self.url, style=Pack(margin=(20, 10), text_align=CENTER, color="#888888")
         )
 
         # Layout
@@ -88,17 +88,17 @@ class PennyApp(toga.App):
                 toga.Label(
                     "Penny",
                     style=Pack(
-                        padding=(30, 10), text_align=CENTER, font_size=24, font_weight="bold"
+                        margin=(30, 10), text_align=CENTER, font_size=24, font_weight="bold"
                     ),
                 ),
                 toga.Label(
-                    "Personal Finance Tracker", style=Pack(padding=(0, 10), text_align=CENTER)
+                    "Personal Finance Tracker", style=Pack(margin=(0, 10), text_align=CENTER)
                 ),
                 self.status_label,
                 self.open_btn,
                 self.url_label,
             ],
-            style=Pack(direction=COLUMN, alignment=CENTER, padding=20),
+            style=Pack(direction=COLUMN, align_items=CENTER, margin=20),
         )
 
         self.main_window.content = box
