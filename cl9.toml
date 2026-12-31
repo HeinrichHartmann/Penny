@@ -1,0 +1,34 @@
+# cl9 project manifest (see `cl9 doctor`)
+standard = 6
+uuid = "26609034-c5a4-4e23-ad50-e51cb88199bb"             # identity, never changes
+name = "Penny"
+type = "development"            # development | project | domain | operations | research | publishing
+parent = ""             # advisory: who this project reports to
+
+[agent]
+provider = "claude"
+args = ["--dangerously-skip-permissions"]
+
+[screen]
+manager = "herdr"         # herdr | tmux | none
+space = ""
+editor = "emacsclient -nw --create-frame ."  # command line for the editor pane, empty = none
+wrap = []  # argv prefix for the master, e.g. ["caffeinate", "-i"]
+
+[tools]
+cli = []              # must be on PATH inside the harness/sandbox
+
+[tasks]
+provider = "beads"         # github | beads | todoist | linear | none
+
+[storage]
+provider = "github"         # github | git | none
+
+[secrets]
+provider = "none"      # none | gopass
+
+[isolation]
+provider = "nono"         # none | nono | unix-user; applied by `cl9 doctor --fix`, unix-user with --yes
+
+[labels]
+"status" = "active"
