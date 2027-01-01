@@ -29,6 +29,15 @@ class SparkasseBank(BankModule):
             return False
         return self.content_signature_matches(source.text)
 
+    def export_date(self, source: CsvSource):
+        """{YYYYMMDD}-{account}-umsatz-camt52v8.CSV"""
+        from datetime import datetime
+
+        try:
+            return datetime.strptime(source.filename[:8], "%Y%m%d").date()
+        except ValueError:
+            return None
+
     def detect(self, source: CsvSource) -> DetectionResult:
         match = self.filename_pattern.match(source.filename)
         if match is None:

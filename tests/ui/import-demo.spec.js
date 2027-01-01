@@ -27,9 +27,8 @@ test('demo import journey keeps core views populated', async ({ page }) => {
   await page.getByRole('button', { name: 'Accounts' }).click();
   await expect(page.getByRole('heading', { name: 'Accounts', exact: true })).toBeVisible();
   await expect(page.locator('.account-card .acct-total').first()).toHaveText(estimate);
-  await expect(page.locator('.account-card').first()).toContainText('Last import');
-  await page.locator('.acct-menu summary').first().click();
-  await expect(page.getByText(/\b[1-9]\d* transactions\b/).first()).toBeVisible({ timeout: uiTimeoutMs });
+  await expect(page.locator('.account-card').first()).toContainText('As of');
+  await expect(page.getByText(/\b[1-9][\d.]* transactions\b/).first()).toBeVisible({ timeout: uiTimeoutMs });
 
   await page.getByRole('button', { name: 'Rules' }).click();
   await expect(page.getByRole('heading', { name: 'Classification Rules' })).toBeVisible();

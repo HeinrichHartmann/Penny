@@ -91,6 +91,7 @@ export const AccountsView = {
       saveBalanceSnapshot,
       hideAccount,
       formatCurrency,
+      formatDate: (iso) => iso.split('-').reverse().join('.'),
     };
   },
   template: `
@@ -271,18 +272,16 @@ export const AccountsView = {
             </ul>
 
             <div class="acct-foot">
-              <span v-if="acc.last_import_date">Last import {{ acc.last_import_date }}</span>
+              <span v-if="acc.up_to_date_as_of">As of {{ formatDate(acc.up_to_date_as_of) }}</span>
               <span v-else>Never imported</span>
+              <span>· {{ acc.transaction_count.toLocaleString('de-DE') }} transactions</span>
               <details class="acct-menu">
                 <summary aria-label="Account actions">⋯</summary>
                 <div class="acct-menu-items">
                   <button class="link" @click="startEditingAccount(acc)">Edit details</button>
                   <button class="link" @click="startRecordingBalance(acc)">Record balance</button>
                   <button v-if="!acc.hidden" class="link danger" @click="hideAccount(acc.id)">Archive account</button>
-                  <p v-if="acc.estimated_balance_date" class="acct-muted">Data through {{ acc.estimated_balance_date }}</p>
-                  <p class="acct-muted">
-                    {{ acc.transaction_count }} transactions · {{ acc.balance_snapshot_count }} balance snapshots
-                  </p>
+                  <p class="acct-muted">{{ acc.balance_snapshot_count }} balance snapshots</p>
                   <p v-if="acc.holder" class="acct-muted">{{ acc.holder }}</p>
                   <p v-if="acc.notes" class="acct-muted"><em>{{ acc.notes }}</em></p>
                 </div>

@@ -84,6 +84,11 @@ class ComdirectBank(BankModule):
                     transactions.append(transaction)
         return transactions
 
+    def export_date(self, source: CsvSource):
+        """umsaetze_{account}_{YYYYMMDD}-{HHMM}.csv"""
+        match = re.search(r"_(\d{8})-\d{4}", source.filename)
+        return datetime.strptime(match.group(1), "%Y%m%d").date() if match else None
+
     def extract_balances(self, source: CsvSource) -> list[BalanceSnapshot]:
         """Extract one closing balance per subaccount section.
 

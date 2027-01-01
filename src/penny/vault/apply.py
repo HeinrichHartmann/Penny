@@ -149,6 +149,13 @@ def apply_ingest(
                     account = refreshed
 
             transactions = parser.parse(source, account_id=account.id)
+            exported_on = parser.export_date(source)
+            if exported_on is not None:
+                conn.execute(
+                    "INSERT INTO account_exports (account_id, export_date, ledger_sequence) "
+                    "VALUES (?, ?, ?)",
+                    (account.id, exported_on.isoformat(), entry.sequence),
+                )
             all_transactions.extend(transactions)
 
             entry_bytes[csv_filename] = source.raw_bytes

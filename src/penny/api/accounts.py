@@ -89,14 +89,23 @@ def _get_subaccount_balances(account_id: int) -> list[dict]:
     ]
 
 
-def _get_last_import_date(account_id: int) -> str | None:
-    """Date of the latest import that brought new transactions for an account."""
+def _get_up_to_date_as_of(account_id: int) -> str | None:
+    """How far the imported data reaches: the latest bank export date.
+
+    Falls back to the latest transaction date for files without an export date.
+    """
     conn = get_db()
     row = conn.execute(
-        "SELECT MAX(imported_at) FROM transactions WHERE account_id = ?", (account_id,)
+        """
+        SELECT COALESCE(
+            (SELECT MAX(export_date) FROM account_exports WHERE account_id = :id),
+            (SELECT MAX(date) FROM transactions WHERE account_id = :id)
+        )
+        """,
+        {"id": account_id},
     ).fetchone()
     conn.close()
-    return row[0][:10] if row and row[0] else None
+    return row[0] if row and row[0] else None
 
 
 def _get_last_transaction_date(account_id: int) -> str | None:
@@ -135,7 +144,7 @@ def _account_to_dict(
         "balance_snapshot_count": balance_snapshot_count,
         "subaccounts": list(account.subaccounts.keys()),
         "subaccount_balances": _get_subaccount_balances(account.id),
-        "last_import_date": _get_last_import_date(account.id),
+        "up_to_date_as_of": _get_up_to_date_as_of(account.id),
         "transaction_count": transaction_count,
         "last_transaction_date": last_transaction_date,
         "label": account.display_name or f"{account.bank} #{account.id}",

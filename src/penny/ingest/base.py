@@ -129,6 +129,14 @@ class BankModule(ABC):
     def parse(self, source: CsvSource, account_id: int) -> list[Transaction]:
         """Parse transactions."""
 
+    def export_date(self, source: CsvSource) -> date | None:
+        """The day the bank made this export: the data is complete up to it.
+
+        An export with no rows still says the account is up to date until then.
+        Override where the bank puts the date in the file; None if unknown.
+        """
+        return None
+
     def extract_balances(self, source: CsvSource) -> list[BalanceSnapshot]:
         """Extract balance snapshots from CSV.
 

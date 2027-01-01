@@ -98,6 +98,14 @@ class Database:
                 CREATE INDEX IF NOT EXISTS idx_balance_anchors_sequence
                     ON balance_anchors(ledger_sequence);
 
+                -- Export date of every imported bank file: the account's data is
+                -- complete up to the latest one, even for an export without rows.
+                CREATE TABLE IF NOT EXISTS account_exports (
+                    account_id INTEGER NOT NULL REFERENCES accounts(id),
+                    export_date TEXT NOT NULL,
+                    ledger_sequence INTEGER
+                );
+
                 -- Per-subaccount balances read from bank exports. Several files of one
                 -- export (pages) each carry only some subaccounts' balances; they merge
                 -- here, and the account anchor for a date is derived from them.

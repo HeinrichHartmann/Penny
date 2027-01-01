@@ -254,3 +254,20 @@ def test_subaccount_balances_are_independent_and_add_up(client):
     parts = {p["type"]: p["estimated_balance_cents"] for p in account["subaccount_balances"]}
     assert parts == {s: bank.balance(s, export_day) for s in CASH}
     assert sum(parts.values()) == account["estimated_balance_cents"]
+
+
+def test_an_export_without_rows_still_moves_the_as_of_date(client):
+    bank = FakeComdirect()
+    bank.book("giro", bank.start, -100)
+    bank.book("visa", bank.start, -100)
+    first = bank.start + timedelta(days=3)
+    for name, content in bank.export(first):
+        upload(client, name, content)
+
+    quiet = first + timedelta(days=200)  # nothing booked since: an idle account
+    for name, content in bank.export(quiet, since=first):
+        upload(client, name, content)
+
+    (account,) = client.get("/api/accounts").json()["accounts"]
+    assert account["up_to_date_as_of"] == quiet.isoformat()
+    assert account["transaction_count"] == 2
