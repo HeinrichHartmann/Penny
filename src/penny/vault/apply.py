@@ -14,8 +14,6 @@ from penny.vault.config import VaultConfig
 from penny.vault.ledger import LedgerEntry
 
 if TYPE_CHECKING:
-    import sqlite3
-
     from penny.ingest.base import BalanceSnapshot
     from penny.transactions import Transaction
 
@@ -237,7 +235,7 @@ def _store_balance_snapshots(
     Returns the number of account anchors written (one per date).
     """
     from penny.accounts import _upsert_balance_anchor_direct
-    from penny.balance_projection import NON_CASH_SUBACCOUNTS
+    from penny.balances import NON_CASH_SUBACCOUNTS, account_balance_from_subaccounts
     from penny.db import transaction
 
     if not snapshots:
@@ -272,7 +270,7 @@ def _store_balance_snapshots(
             dates.add(snapshot.snapshot_date)
 
         for anchor_date in sorted(dates):
-            total_cents = _account_balance_from_subaccounts(conn, account_id, anchor_date)
+            total_cents = account_balance_from_subaccounts(conn, account_id, anchor_date)
             _upsert_balance_anchor_direct(
                 conn,
                 account_id,
@@ -283,43 +281,6 @@ def _store_balance_snapshots(
             )
 
     return len(dates)
-
-
-def _account_balance_from_subaccounts(
-    conn: sqlite3.Connection, account_id: int, on_date: date
-) -> int:
-    """Sum every cash subaccount's balance at the end of `on_date`.
-
-    A subaccount without a balance on that date contributes its latest earlier
-    balance plus its bookings since then. Subaccounts never seen with a balance
-    before `on_date` contribute nothing.
-    """
-    row = conn.execute(
-        """
-        WITH latest AS (
-            SELECT sb.subaccount_type, sb.balance_date, sb.balance_cents
-            FROM subaccount_balances sb
-            WHERE sb.account_id = :account_id AND sb.balance_date <= :on_date
-              AND sb.balance_date = (
-                  SELECT MAX(x.balance_date) FROM subaccount_balances x
-                  WHERE x.account_id = sb.account_id
-                    AND x.subaccount_type = sb.subaccount_type
-                    AND x.balance_date <= :on_date
-              )
-        )
-        SELECT COALESCE(SUM(
-            l.balance_cents + COALESCE((
-                SELECT SUM(t.amount_cents) FROM transactions t
-                WHERE t.account_id = :account_id
-                  AND t.subaccount_type = l.subaccount_type
-                  AND t.date > l.balance_date AND t.date <= :on_date
-            ), 0)
-        ), 0) AS total
-        FROM latest l
-        """,
-        {"account_id": account_id, "on_date": on_date.isoformat()},
-    ).fetchone()
-    return int(row[0])
 
 
 def _apply_earlier_history(

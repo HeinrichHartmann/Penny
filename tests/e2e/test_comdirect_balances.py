@@ -304,3 +304,27 @@ def test_contiguous_exports_have_no_gap_warning(client):
             upload(client, name, content)
     (account,) = client.get("/api/accounts").json()["accounts"]
     assert [w for w in account["warnings"] if w["kind"] != "stale"] == []
+
+
+def test_every_view_reports_the_same_balance(client):
+    """Card, transactions list and balance chart read one balance computation."""
+    bank = busy_bank(days=30)
+    export_day = bank.start + timedelta(days=30)
+    for name, content in bank.export(export_day, page_size=25):
+        upload(client, name, content)
+
+    (account,) = client.get("/api/accounts").json()["accounts"]
+    day = (export_day - timedelta(days=1)).isoformat()
+    expected = bank.cash_balance(export_day)
+    assert account["estimated_balance_cents"] == expected
+
+    listed = client.get(
+        "/api/transactions", params={"accounts": account["id"], "from": "2000-01-01", "to": day}
+    ).json()
+    assert listed["balance"]["cents"] == expected
+
+    history = client.get(
+        "/api/account_value_history",
+        params={"accounts": account["id"], "from": "2000-01-01", "to": day},
+    ).json()
+    assert history["value_points"][-1]["total_balance"] == expected

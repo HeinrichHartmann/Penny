@@ -650,23 +650,24 @@ def count_balance_anchors_sql(account_id: int | None = None) -> tuple[str, list]
 
 
 def get_latest_balance_anchor_sql() -> str:
-    """Keep the recorded snapshot separate from the estimate through the requested day."""
+    """The latest balance anchor and the day the data behind its estimate reaches.
+
+    The estimated balance itself comes from `penny.balances.balance_at`.
+    """
     return """
         WITH current_anchor AS (
-            SELECT account_id, anchor_date, balance_cents
+            SELECT account_id, anchor_date
             FROM balance_anchors
             WHERE account_id = :account_id AND anchor_date <= :today
             ORDER BY anchor_date DESC LIMIT 1
         ), estimate AS (
-            SELECT a.balance_cents + COALESCE(SUM(t.amount_cents), 0) AS estimated_balance_cents,
-                   COALESCE(MAX(t.date), a.anchor_date) AS estimated_balance_date
+            SELECT COALESCE(MAX(t.date), a.anchor_date) AS estimated_balance_date
             FROM current_anchor a
             LEFT JOIN transactions t ON t.account_id = a.account_id
                 AND t.date > a.anchor_date AND t.date <= :today
-                AND t.subaccount_type != 'depot'  -- NON_CASH_SUBACCOUNTS
-            GROUP BY a.account_id, a.anchor_date, a.balance_cents
+            GROUP BY a.account_id, a.anchor_date
         )
-        SELECT b.*, e.estimated_balance_cents, e.estimated_balance_date
+        SELECT b.*, NULL AS estimated_balance_cents, e.estimated_balance_date
         FROM balance_anchors b LEFT JOIN estimate e ON TRUE
         WHERE b.account_id = :account_id
         ORDER BY b.anchor_date DESC LIMIT 1

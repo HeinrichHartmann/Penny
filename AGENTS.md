@@ -45,6 +45,7 @@ src/penny/
 | Modify transactions | `transactions.py`, `api/dashboard.py` |
 | Add bank parser | `ingest/formats/`, `ingest/detection.py` |
 | Change classification | `classify/engine.py` |
+| Compute or show a balance | `balances.py` (the only place; math in `balance_projection.py`) |
 
 ## Vault Entry Types
 

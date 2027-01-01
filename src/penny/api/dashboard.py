@@ -14,7 +14,7 @@ from penny.api.helpers import (
     roll_up_top_buckets,
     sort_period_keys,
 )
-from penny.balance_projection import NON_CASH_SUBACCOUNTS, build_balance_series
+from penny.balances import balance_series, balances_at, load_anchors, load_daily_cash_saldo
 from penny.db import connect
 from penny.reports import generate_pivot_text, generate_report_text
 from penny.sql import (
@@ -686,22 +686,15 @@ def _balance_at_period_end(accounts: str | None, to_date: str | None) -> dict | 
     """
     from datetime import date as _date
 
-    from penny.accounts import get_account_balance_at_date
-
     account_ids = _parse_account_ids(accounts)
     if not account_ids:
         return None
     end = _date.fromisoformat(to_date) if to_date else _date.today()
-    total, included = 0, 0
-    for account_id in sorted(_visible_account_ids(account_ids)):
-        result = get_account_balance_at_date(account_id, end)
-        if result is None:
-            continue
-        total += result[0]
-        included += 1
-    if not included:
+    found = balances_at(sorted(_visible_account_ids(account_ids)), end)
+    if not found:
         return None
-    return {"cents": total, "date": end.isoformat(), "accounts": included}
+    total = sum(cents for cents, _day in found.values())
+    return {"cents": total, "date": end.isoformat(), "accounts": len(found)}
 
 
 @router.get("/account_value_history")
@@ -733,120 +726,25 @@ async def account_value_history(
             "inconsistencies": [],
         }
 
-    # Get all balance anchors for these accounts from balance_anchors table
-    conn = connect()
-    placeholders = ",".join("?" * len(account_ids))
-    rows = conn.execute(
-        f"""
-        SELECT account_id, anchor_date, balance_cents
-        FROM balance_anchors
-        WHERE account_id IN ({placeholders})
-        ORDER BY account_id, anchor_date
-        """,
-        list(account_ids),
-    ).fetchall()
-    conn.close()
-
-    all_snapshots = [
-        {
-            "account_id": row["account_id"],
-            "date": row["anchor_date"],
-            "balance_cents": row["balance_cents"],
-        }
-        for row in rows
+    anchors_by_account = load_anchors(account_ids)
+    saldo_by_account = load_daily_cash_saldo(account_ids)
+    all_snapshots = [s for acc_id in sorted(account_ids) for s in anchors_by_account[acc_id]]
+    visible_snapshots = [
+        s for s in all_snapshots if (from_date or "") <= s["date"] <= (to_date or "9999-12-31")
     ]
 
-    # Sort snapshots by account and date
-    all_snapshots.sort(key=lambda x: (x["account_id"], x["date"]))
-    visible_snapshots = all_snapshots
-    if from_date or to_date:
-        from_date_str = from_date or ""
-        to_date_str = to_date or "9999-12-31"
-        visible_snapshots = [
-            snapshot
-            for snapshot in all_snapshots
-            if from_date_str <= snapshot["date"] <= to_date_str
-        ]
-
-    # Get RAW transactions for FULL history (no neutralization, no date filter)
-    filters = TransactionFilter(
-        account_ids=account_ids,
-        # NO from_date/to_date - we need the full history!
-    )
-
-    transactions = list_transactions(
-        filters=filters,
-        limit=None,
-        neutralize=False,  # RAW transactions only
-    )
-
-    # Build DataFrame and aggregate to DAILY saldo per account
-    if transactions:
-        tx_data = [
-            {
-                "date": tx.date.isoformat(),
-                "account_id": tx.account_id,
-                "amount_cents": tx.amount_cents,
-            }
-            for tx in transactions
-            if tx.subaccount_type not in NON_CASH_SUBACCOUNTS
-        ]
-        df = pd.DataFrame(tx_data)
-    else:
-        # No transactions - create empty DataFrame for balance-only accounts
-        df = pd.DataFrame(columns=["date", "account_id", "amount_cents"])
-
-    # Group by account and date, sum amounts to get daily saldo
-    daily_saldo = df.groupby(["account_id", "date"])["amount_cents"].sum().reset_index()
-    daily_saldo.columns = ["account_id", "date", "saldo"]
-
-    # Create per-account balance histories
+    # Per-account balance histories; the math covers the full history and the
+    # requested range, the response is cut to the range below.
+    extra_dates = [d for d in (from_date, to_date) if d]
     account_balances = {}  # {account_id: {date: balance}}
     inconsistencies = []
-
     for acc_id in account_ids:
-        # Get snapshots for this account
-        acc_snapshots = [s for s in all_snapshots if s["account_id"] == acc_id]
-        acc_snapshots.sort(key=lambda x: x["date"])
-
-        # Get daily saldo for this account
-        acc_saldo = daily_saldo[daily_saldo["account_id"] == acc_id].copy()
-        acc_saldo = acc_saldo.set_index("date")["saldo"].to_dict()
-
-        if not acc_snapshots:
-            # No anchors - can't compute balances
-            continue
-
-        # Get full date range including transactions, anchors, AND requested range
-        acc_df = df[df["account_id"] == acc_id]
-        tx_dates = list(acc_df["date"]) if not acc_df.empty else []
-        anchor_dates_list = [s["date"] for s in acc_snapshots]
-        all_relevant_dates = tx_dates + anchor_dates_list
-
-        # Include requested date range for balance-only accounts
-        # This ensures we can project the balance into the visible range
-        if from_date:
-            all_relevant_dates.append(from_date)
-        if to_date:
-            all_relevant_dates.append(to_date)
-
-        if not all_relevant_dates:
-            continue
-
-        min_date = min(all_relevant_dates)
-        max_date = max(all_relevant_dates)
-
-        # Create full date range (add 1 day for good measure)
-        date_range = pd.date_range(start=min_date, end=max_date, freq="D") + pd.Timedelta(days=1)
-        date_strs = [d.strftime("%Y-%m-%d") for d in date_range]
-
-        balances, backward_deltas, _normalized_anchors = build_balance_series(
-            date_strs,
-            acc_saldo,
-            acc_snapshots,
+        balances, deltas = balance_series(
+            anchors_by_account[acc_id], saldo_by_account[acc_id], extra_dates
         )
-
-        inconsistencies.extend({"account_id": acc_id, **delta} for delta in backward_deltas)
+        if not anchors_by_account[acc_id]:
+            continue
+        inconsistencies.extend({"account_id": acc_id, **delta} for delta in deltas)
         account_balances[acc_id] = balances
 
     # Combine all accounts into total balance per day

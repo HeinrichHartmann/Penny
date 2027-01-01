@@ -49,41 +49,30 @@ def _get_latest_balance_anchor(account_id: int) -> dict | None:
         {"account_id": account_id, "today": date.today().isoformat()},
     ).fetchone()
     conn.close()
-    return dict(row) if row else None
+    if not row:
+        return None
+    # The estimate itself comes from the one balance computation.
+    from penny.balances import balance_at
+
+    result = dict(row)
+    today_balance = balance_at(account_id, date.today())
+    if today_balance is not None:
+        result["estimated_balance_cents"] = today_balance[0]
+    return result
 
 
 def _get_subaccount_balances(account_id: int) -> list[dict]:
-    """Each subaccount's estimated balance today: its latest balance from a bank
-    export plus its own bookings since. Subaccounts are independent; the account
-    balance is their sum. Subaccounts without any balance (a depot) are left out.
-    """
+    """Each subaccount's balance today (see `penny.balances.subaccount_balances_at`)."""
+    from penny.balances import subaccount_balances_at
+
     conn = get_db()
-    rows = conn.execute(
-        """
-        SELECT sb.subaccount_type, sb.balance_date, sb.balance_cents,
-               sb.balance_cents + COALESCE((
-                   SELECT SUM(t.amount_cents) FROM transactions t
-                   WHERE t.account_id = sb.account_id
-                     AND t.subaccount_type = sb.subaccount_type
-                     AND t.date > sb.balance_date AND t.date <= :today
-               ), 0) AS estimated_balance_cents
-        FROM subaccount_balances sb
-        WHERE sb.account_id = :account_id AND sb.balance_date = (
-            SELECT MAX(x.balance_date) FROM subaccount_balances x
-            WHERE x.account_id = sb.account_id
-              AND x.subaccount_type = sb.subaccount_type
-              AND x.balance_date <= :today
-        )
-        ORDER BY sb.subaccount_type
-        """,
-        {"account_id": account_id, "today": date.today().isoformat()},
-    ).fetchall()
+    rows = subaccount_balances_at(conn, account_id, date.today())
     conn.close()
     return [
         {
-            "type": row["subaccount_type"],
+            "type": row["type"],
             "balance_date": row["balance_date"],
-            "estimated_balance_cents": row["estimated_balance_cents"],
+            "estimated_balance_cents": row["balance_cents"],
         }
         for row in rows
     ]
