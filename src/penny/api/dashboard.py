@@ -673,8 +673,35 @@ async def transactions(
     return {
         "count": len(txns),
         "total_cents": total_cents,
+        "balance": _balance_at_period_end(accounts, to_date),
         "transactions": txns,
     }
+
+
+def _balance_at_period_end(accounts: str | None, to_date: str | None) -> dict | None:
+    """Sum the anchored balances of the selected accounts at the end of the period.
+
+    Uses the central projection (anchors plus bookings), independent of the
+    category and search filters. Accounts without any anchor are left out.
+    """
+    from datetime import date as _date
+
+    from penny.accounts import get_account_balance_at_date
+
+    account_ids = _parse_account_ids(accounts)
+    if not account_ids:
+        return None
+    end = _date.fromisoformat(to_date) if to_date else _date.today()
+    total, included = 0, 0
+    for account_id in sorted(_visible_account_ids(account_ids)):
+        result = get_account_balance_at_date(account_id, end)
+        if result is None:
+            continue
+        total += result[0]
+        included += 1
+    if not included:
+        return None
+    return {"cents": total, "date": end.isoformat(), "accounts": included}
 
 
 @router.get("/account_value_history")

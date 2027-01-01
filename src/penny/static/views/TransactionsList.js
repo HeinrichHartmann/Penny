@@ -41,6 +41,7 @@ export const TransactionsList = {
     return {
       columns,
       formatCurrency,
+      formatDay: (iso) => iso.split('-').reverse().join('.'),
       filteredTxns,
       filteredTotal,
       filteredCount,
@@ -62,6 +63,11 @@ export const TransactionsList = {
             <span class="txn-total-value" :class="filteredTotal >= 0 ? 'income-color' : 'expense-color'">
               {{ formatCurrency(filteredTotal) }}
             </span>
+          </div>
+          <div v-if="!limit && model.transactions?.balance" class="txn-balance"
+               title="Total adds up the listed transactions. Balance is the accounts' balance at the end of the period, based on the bank's stated balances.">
+            <span class="txn-balance-label">Balance on {{ formatDay(model.transactions.balance.date) }}:</span>
+            <span class="txn-balance-value">{{ formatCurrency(model.transactions.balance.cents) }}</span>
           </div>
         </div>
       </div>

@@ -1204,3 +1204,7 @@ tbody tr:last-child td { border-bottom: 0; }
 
 .acct-tx-link { color: inherit; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; }
 .acct-tx-link:hover { color: var(--accent); text-decoration-color: var(--accent); }
+
+.txn-balance { display: flex; gap: 0.4em; justify-content: flex-end; align-items: baseline;
+  margin-top: 2px; color: var(--muted); font-size: 0.85rem; cursor: help; }
+.txn-balance-value { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 500; }
