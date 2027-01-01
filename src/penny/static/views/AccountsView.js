@@ -279,6 +279,14 @@ export const AccountsView = {
                   <span style="color: var(--muted); margin-left: 8px;">
                     Data through {{ acc.estimated_balance_date }}
                   </span>
+                  <div
+                    v-if="acc.subaccount_balances?.length > 1"
+                    style="display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 0.8rem; color: var(--muted); margin-top: 4px;"
+                  >
+                    <span v-for="sub in acc.subaccount_balances" :key="sub.type">
+                      {{ sub.type }} {{ formatCurrency(sub.estimated_balance_cents) }}
+                    </span>
+                  </div>
                 </div>
                 <div v-if="acc.notes" style="font-size: 0.75rem; color: var(--muted); margin-top: 8px; font-style: italic;">
                   {{ acc.notes }}

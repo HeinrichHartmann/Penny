@@ -242,3 +242,15 @@ def test_comdirect_histories(fresh_runtime):
             deadline=None,
         ),
     )
+
+
+def test_subaccount_balances_are_independent_and_add_up(client):
+    bank = busy_bank(days=30)
+    export_day = bank.start + timedelta(days=30)
+    for name, content in bank.export(export_day, page_size=25):
+        upload(client, name, content)
+
+    (account,) = client.get("/api/accounts").json()["accounts"]
+    parts = {p["type"]: p["estimated_balance_cents"] for p in account["subaccount_balances"]}
+    assert parts == {s: bank.balance(s, export_day) for s in CASH}
+    assert sum(parts.values()) == account["estimated_balance_cents"]

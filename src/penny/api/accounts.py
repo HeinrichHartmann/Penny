@@ -52,6 +52,43 @@ def _get_latest_balance_anchor(account_id: int) -> dict | None:
     return dict(row) if row else None
 
 
+def _get_subaccount_balances(account_id: int) -> list[dict]:
+    """Each subaccount's estimated balance today: its latest balance from a bank
+    export plus its own bookings since. Subaccounts are independent; the account
+    balance is their sum. Subaccounts without any balance (a depot) are left out.
+    """
+    conn = get_db()
+    rows = conn.execute(
+        """
+        SELECT sb.subaccount_type, sb.balance_date, sb.balance_cents,
+               sb.balance_cents + COALESCE((
+                   SELECT SUM(t.amount_cents) FROM transactions t
+                   WHERE t.account_id = sb.account_id
+                     AND t.subaccount_type = sb.subaccount_type
+                     AND t.date > sb.balance_date AND t.date <= :today
+               ), 0) AS estimated_balance_cents
+        FROM subaccount_balances sb
+        WHERE sb.account_id = :account_id AND sb.balance_date = (
+            SELECT MAX(x.balance_date) FROM subaccount_balances x
+            WHERE x.account_id = sb.account_id
+              AND x.subaccount_type = sb.subaccount_type
+              AND x.balance_date <= :today
+        )
+        ORDER BY sb.subaccount_type
+        """,
+        {"account_id": account_id, "today": date.today().isoformat()},
+    ).fetchall()
+    conn.close()
+    return [
+        {
+            "type": row["subaccount_type"],
+            "balance_date": row["balance_date"],
+            "estimated_balance_cents": row["estimated_balance_cents"],
+        }
+        for row in rows
+    ]
+
+
 def _get_last_transaction_date(account_id: int) -> str | None:
     """Get the date of the most recent transaction for an account."""
     conn = get_db()
@@ -87,6 +124,7 @@ def _account_to_dict(
         else None,
         "balance_snapshot_count": balance_snapshot_count,
         "subaccounts": list(account.subaccounts.keys()),
+        "subaccount_balances": _get_subaccount_balances(account.id),
         "transaction_count": transaction_count,
         "last_transaction_date": last_transaction_date,
         "label": account.display_name or f"{account.bank} #{account.id}",
