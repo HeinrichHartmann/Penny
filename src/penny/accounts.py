@@ -511,7 +511,7 @@ def get_account_balance_at_date(account_id: int, target_date: date) -> tuple[int
     """
     import pandas as pd
 
-    from penny.balance_projection import build_balance_series
+    from penny.balance_projection import NON_CASH_SUBACCOUNTS, build_balance_series
     from penny.transactions import TransactionFilter, list_transactions
 
     target_date_str = target_date.isoformat()
@@ -556,6 +556,7 @@ def get_account_balance_at_date(account_id: int, target_date: date) -> tuple[int
                 "amount_cents": tx.amount_cents,
             }
             for tx in acc_transactions
+            if tx.subaccount_type not in NON_CASH_SUBACCOUNTS
         ]
         df = pd.DataFrame(tx_data)
         acc_saldo = df.groupby("date")["amount_cents"].sum().to_dict()

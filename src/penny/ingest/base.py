@@ -77,6 +77,9 @@ class BalanceSnapshot:
     balance_cents: int
     snapshot_date: date
     note: str = ""
+    # Page of a paginated export (0 = first file). Page 0 holds the newest rows, so
+    # its balance wins over a later page's for the same subaccount and date.
+    page: int = 0
 
 
 @dataclass

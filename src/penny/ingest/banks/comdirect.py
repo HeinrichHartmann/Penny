@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import csv
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from penny.ingest.base import BalanceSnapshot, BankModule, CsvSource, DetectionResult
 from penny.ingest.formats.buchungstext import extract_memo, extract_payee, extract_reference
@@ -85,34 +85,51 @@ class ComdirectBank(BankModule):
         return transactions
 
     def extract_balances(self, source: CsvSource) -> list[BalanceSnapshot]:
-        """Extract balance snapshots from Comdirect CSV.
+        """Extract one closing balance per subaccount section.
 
-        Comdirect CSVs have "Neuer Kontostand" (current balance) at the start
-        of each section. We extract these as balance snapshots.
+        "Neuer Kontostand" is the balance at the moment of export. Bookings can still
+        arrive later that day, so the balance is dated to the end of the previous day:
+        rows of this section already booked on the export day are taken back out.
+
+        Comdirect splits long exports into pages (``..-1321.csv``, ``..-1321(1).csv``);
+        a page prints "Neuer Kontostand" only for sections that have rows on it. A
+        section without that line yields no snapshot; its balance is unknown, not 0.
+        Rows are newest first, so only the first page holds the export-day rows that
+        must be taken out; a later page's figure is a fallback (see ``page``). This
+        assumes all export-day rows of a section fit on the first page (~500 rows).
         """
         # Extract date from filename: umsaetze_{account}_{YYYYMMDD}-{HHMM}.csv
         date_match = re.search(r"_(\d{8})-\d{4}", source.filename)
         if not date_match:
             return []
 
-        snapshot_date = datetime.strptime(date_match.group(1), "%Y%m%d").date()
+        export_date = datetime.strptime(date_match.group(1), "%Y%m%d").date()
+        page_match = re.search(r"\((\d+)\)\.csv$", source.filename)
+        page = int(page_match.group(1)) if page_match else 0
+        snapshot_date = export_date - timedelta(days=1)
+        transactions = self.parse(source, account_id=0)
 
         balances: list[BalanceSnapshot] = []
 
         for section_header, section_content in self._split_sections(source.text):
             subaccount = self._detect_subaccount(section_header)
 
-            # Look for "Neuer Kontostand" line in section content
             for line in section_content.split("\n"):
                 if '"Neuer Kontostand"' in line:
                     balance = self._parse_balance_line(line)
                     if balance is not None:
+                        booked_on_export_day = sum(
+                            tx.amount_cents
+                            for tx in transactions
+                            if tx.subaccount_type == subaccount and tx.date >= export_date
+                        )
                         balances.append(
                             BalanceSnapshot(
                                 subaccount_type=subaccount,
-                                balance_cents=balance,
+                                balance_cents=balance - booked_on_export_day,
                                 snapshot_date=snapshot_date,
                                 note=f"Extracted from {source.filename}",
+                                page=page,
                             )
                         )
                     break  # Only take the first "Neuer Kontostand" per section

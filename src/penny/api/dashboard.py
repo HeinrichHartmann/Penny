@@ -14,7 +14,7 @@ from penny.api.helpers import (
     roll_up_top_buckets,
     sort_period_keys,
 )
-from penny.balance_projection import build_balance_series
+from penny.balance_projection import NON_CASH_SUBACCOUNTS, build_balance_series
 from penny.db import connect
 from penny.reports import generate_pivot_text, generate_report_text
 from penny.sql import (
@@ -762,6 +762,7 @@ async def account_value_history(
                 "amount_cents": tx.amount_cents,
             }
             for tx in transactions
+            if tx.subaccount_type not in NON_CASH_SUBACCOUNTS
         ]
         df = pd.DataFrame(tx_data)
     else:

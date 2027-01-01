@@ -663,6 +663,7 @@ def get_latest_balance_anchor_sql() -> str:
             FROM current_anchor a
             LEFT JOIN transactions t ON t.account_id = a.account_id
                 AND t.date > a.anchor_date AND t.date <= :today
+                AND t.subaccount_type != 'depot'  -- NON_CASH_SUBACCOUNTS
             GROUP BY a.account_id, a.anchor_date, a.balance_cents
         )
         SELECT b.*, e.estimated_balance_cents, e.estimated_balance_date

@@ -66,7 +66,8 @@ def test_comdirect_extract_balances(fixture_dir):
     giro_balance = balances[0]
     assert giro_balance.subaccount_type == "giro"
     assert giro_balance.balance_cents == 1694  # 16,94 EUR
-    assert giro_balance.snapshot_date.isoformat() == "2026-03-31"
+    # Dated to the end of the day before the export (bookings may still arrive)
+    assert giro_balance.snapshot_date.isoformat() == "2026-03-30"
     assert "umsaetze_1000000009_20260331-1354.csv" in giro_balance.note
 
 

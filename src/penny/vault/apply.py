@@ -14,6 +14,8 @@ from penny.vault.config import VaultConfig
 from penny.vault.ledger import LedgerEntry
 
 if TYPE_CHECKING:
+    import sqlite3
+
     from penny.ingest.base import BalanceSnapshot
     from penny.transactions import Transaction
 
@@ -210,37 +212,99 @@ def _store_balance_snapshots(
     snapshots: list[tuple[str, BalanceSnapshot]],
     ledger_sequence: int,
 ) -> int:
-    """Store balance snapshots extracted from CSV to balance_anchors table.
+    """Record CSV balances per subaccount and derive the account anchor per date.
 
-    Sums all subaccount balances for the same date into a single account balance.
-    Returns number of balance anchors stored (one per unique date).
+    A bank export can be split across several files (Comdirect paginates long
+    exports), and each page carries a closing balance only for the subaccounts that
+    have rows on it. A balance missing from a file is unknown, not zero: balances are
+    therefore kept per subaccount and merged across files and imports, and the
+    account anchor for a date is rebuilt from all subaccounts known on that date.
+    Returns the number of account anchors written (one per date).
     """
-    from penny.accounts import upsert_balance_anchor
+    from penny.accounts import _upsert_balance_anchor_direct
+    from penny.balance_projection import NON_CASH_SUBACCOUNTS
+    from penny.db import transaction
 
     if not snapshots:
         return 0
 
-    # Group snapshots by date and sum balances across subaccounts
-    # (bank exports often have giro + visa + tagesgeld sections)
-    date_totals: dict[date, int] = {}
-    for _csv_filename, snapshot in snapshots:
-        if snapshot.snapshot_date not in date_totals:
-            date_totals[snapshot.snapshot_date] = 0
-        date_totals[snapshot.snapshot_date] += snapshot.balance_cents
+    dates: set[date] = set()
+    with transaction() as conn:
+        for _csv_filename, snapshot in snapshots:
+            if snapshot.subaccount_type in NON_CASH_SUBACCOUNTS:
+                continue
+            conn.execute(
+                """
+                INSERT INTO subaccount_balances
+                    (account_id, subaccount_type, balance_date, balance_cents, page,
+                     ledger_sequence)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(account_id, subaccount_type, balance_date) DO UPDATE SET
+                    balance_cents = excluded.balance_cents,
+                    page = excluded.page,
+                    ledger_sequence = excluded.ledger_sequence
+                WHERE excluded.page <= subaccount_balances.page
+                """,
+                (
+                    account_id,
+                    snapshot.subaccount_type,
+                    snapshot.snapshot_date.isoformat(),
+                    snapshot.balance_cents,
+                    snapshot.page,
+                    ledger_sequence,
+                ),
+            )
+            dates.add(snapshot.snapshot_date)
 
-    # Store each date's total balance as an anchor
-    stored = 0
-    for snapshot_date, total_cents in date_totals.items():
-        upsert_balance_anchor(
-            account_id,
-            anchor_date=snapshot_date,
-            balance_cents=total_cents,
-            source="csv",
-            ledger_sequence=ledger_sequence,
+        for anchor_date in sorted(dates):
+            total_cents = _account_balance_from_subaccounts(conn, account_id, anchor_date)
+            _upsert_balance_anchor_direct(
+                conn,
+                account_id,
+                anchor_date=anchor_date,
+                balance_cents=total_cents,
+                source="csv",
+                ledger_sequence=ledger_sequence,
+            )
+
+    return len(dates)
+
+
+def _account_balance_from_subaccounts(
+    conn: sqlite3.Connection, account_id: int, on_date: date
+) -> int:
+    """Sum every cash subaccount's balance at the end of `on_date`.
+
+    A subaccount without a balance on that date contributes its latest earlier
+    balance plus its bookings since then. Subaccounts never seen with a balance
+    before `on_date` contribute nothing.
+    """
+    row = conn.execute(
+        """
+        WITH latest AS (
+            SELECT sb.subaccount_type, sb.balance_date, sb.balance_cents
+            FROM subaccount_balances sb
+            WHERE sb.account_id = :account_id AND sb.balance_date <= :on_date
+              AND sb.balance_date = (
+                  SELECT MAX(x.balance_date) FROM subaccount_balances x
+                  WHERE x.account_id = sb.account_id
+                    AND x.subaccount_type = sb.subaccount_type
+                    AND x.balance_date <= :on_date
+              )
         )
-        stored += 1
-
-    return stored
+        SELECT COALESCE(SUM(
+            l.balance_cents + COALESCE((
+                SELECT SUM(t.amount_cents) FROM transactions t
+                WHERE t.account_id = :account_id
+                  AND t.subaccount_type = l.subaccount_type
+                  AND t.date > l.balance_date AND t.date <= :on_date
+            ), 0)
+        ), 0) AS total
+        FROM latest l
+        """,
+        {"account_id": account_id, "on_date": on_date.isoformat()},
+    ).fetchone()
+    return int(row[0])
 
 
 def _apply_earlier_history(

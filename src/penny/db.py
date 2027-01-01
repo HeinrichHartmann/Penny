@@ -98,6 +98,19 @@ class Database:
                 CREATE INDEX IF NOT EXISTS idx_balance_anchors_sequence
                     ON balance_anchors(ledger_sequence);
 
+                -- Per-subaccount balances read from bank exports. Several files of one
+                -- export (pages) each carry only some subaccounts' balances; they merge
+                -- here, and the account anchor for a date is derived from them.
+                CREATE TABLE IF NOT EXISTS subaccount_balances (
+                    account_id INTEGER NOT NULL REFERENCES accounts(id),
+                    subaccount_type TEXT NOT NULL,
+                    balance_date TEXT NOT NULL,
+                    balance_cents INTEGER NOT NULL,
+                    page INTEGER NOT NULL DEFAULT 0,
+                    ledger_sequence INTEGER,
+                    UNIQUE(account_id, subaccount_type, balance_date)
+                );
+
                 -- Vault-owned structural tables. These are updated through vault apply flows.
                 CREATE TABLE IF NOT EXISTS account_identifiers (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,

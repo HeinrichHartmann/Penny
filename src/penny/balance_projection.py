@@ -14,6 +14,11 @@ from collections.abc import Iterable
 
 import numpy as np
 
+# Subaccounts whose rows are not cash movements (security purchases, coupons booked
+# against a depot). Their cash counterpart is booked on the giro; a depot reports no
+# cash balance, so its rows must not move a cash balance projection.
+NON_CASH_SUBACCOUNTS = frozenset({"depot"})
+
 
 def find_effective_anchors(anchors: Iterable[dict]) -> list[dict]:
     """Deduplicate by day (keep last inserted), sort by date."""
