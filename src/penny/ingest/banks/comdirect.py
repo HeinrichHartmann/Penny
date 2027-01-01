@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from penny.ingest.base import BalanceSnapshot, BankModule, CsvSource, DetectionResult
 from penny.ingest.formats.buchungstext import extract_memo, extract_payee, extract_reference
 from penny.ingest.formats.utils import parse_german_amount, parse_german_date
-from penny.transactions import Transaction, generate_fingerprint
+from penny.transactions import Transaction, generate_fingerprint, number_repeated_fingerprints
 
 
 class ComdirectBank(BankModule):
@@ -82,7 +82,7 @@ class ComdirectBank(BankModule):
                 transaction = self._parse_row(row, account_id=account_id, subaccount=subaccount)
                 if transaction is not None:
                     transactions.append(transaction)
-        return transactions
+        return number_repeated_fingerprints(transactions)
 
     def export_date(self, source: CsvSource):
         """umsaetze_{account}_{YYYYMMDD}-{HHMM}.csv"""

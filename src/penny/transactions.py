@@ -118,6 +118,25 @@ def generate_fingerprint(
     return hashlib.sha256(key.encode()).hexdigest()[:16]
 
 
+def number_repeated_fingerprints(transactions: list[Transaction]) -> list[Transaction]:
+    """Keep distinct bookings apart that share a fingerprint within one file.
+
+    Without a bank reference a fingerprint is date, amount and payee, so two real
+    transfers of the same amount to the same payee on one day collide. Within a
+    file, the second, third... such row gets its occurrence number folded into
+    the fingerprint. The first keeps its plain fingerprint, so existing data stays
+    stable, and an overlapping export with the same rows yields the same numbers,
+    so re-imports still deduplicate.
+    """
+    seen: dict[str, int] = {}
+    for tx in transactions:
+        n = seen.get(tx.fingerprint, 0)
+        seen[tx.fingerprint] = n + 1
+        if n:
+            tx.fingerprint = hashlib.sha256(f"{tx.fingerprint}#{n}".encode()).hexdigest()[:16]
+    return transactions
+
+
 def store_transactions(
     transactions: list[Transaction],
     *,

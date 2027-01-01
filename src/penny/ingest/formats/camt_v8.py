@@ -28,7 +28,7 @@ import csv
 from typing import TYPE_CHECKING
 
 from penny.ingest.formats.utils import parse_german_amount, parse_german_date
-from penny.transactions import Transaction, generate_fingerprint
+from penny.transactions import Transaction, generate_fingerprint, number_repeated_fingerprints
 
 if TYPE_CHECKING:
     pass
@@ -66,7 +66,7 @@ class CamtV8Parser:
             if tx is not None:
                 transactions.append(tx)
 
-        return transactions
+        return number_repeated_fingerprints(transactions)
 
     def _parse_row(self, row: dict[str, str], account_id: int) -> Transaction | None:
         """Parse a single CSV row."""
