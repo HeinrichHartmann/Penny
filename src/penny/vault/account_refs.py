@@ -144,7 +144,12 @@ def _validate(entries, refs: AccountRefs) -> None:
         if entry.entry_type == "mutation":
             record = entry.record
             kind = record["mutation_type"]
-            if kind in {"account_updated", "account_hidden", "subaccounts_upserted"}:
+            if kind in {
+                "account_updated",
+                "account_hidden",
+                "subaccounts_upserted",
+                "warning_acknowledged",
+            }:
                 ref = _entity_ref(record)
                 if ref not in refs.known:
                     raise AccountReferenceError(

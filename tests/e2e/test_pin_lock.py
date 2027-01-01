@@ -17,7 +17,7 @@ def test_pin_unlocks_once_and_the_cookie_keeps_it_open(monkeypatch):
     assert client.get("/api/accounts").status_code == 401
     page = client.get("/")
     assert page.status_code == 303 and page.headers["location"] == "/unlock"
-    assert 'inputmode="numeric"' in client.get("/unlock").text
+    assert 'class="pad"' in client.get("/unlock").text
 
     assert client.post("/unlock", data={"pin": "000000"}).status_code == 401
     assert client.get("/api/accounts").status_code == 401

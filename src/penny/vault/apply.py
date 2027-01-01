@@ -151,10 +151,18 @@ def apply_ingest(
             transactions = parser.parse(source, account_id=account.id)
             exported_on = parser.export_date(source)
             if exported_on is not None:
+                covered = parser.covered_range(source)
                 conn.execute(
-                    "INSERT INTO account_exports (account_id, export_date, ledger_sequence) "
-                    "VALUES (?, ?, ?)",
-                    (account.id, exported_on.isoformat(), entry.sequence),
+                    "INSERT INTO account_exports (account_id, export_date, start_date, "
+                    "end_date, declared, ledger_sequence) VALUES (?, ?, ?, ?, ?, ?)",
+                    (
+                        account.id,
+                        exported_on.isoformat(),
+                        covered[0].isoformat() if covered else None,
+                        covered[1].isoformat() if covered else None,
+                        int(covered[2]) if covered else 0,
+                        entry.sequence,
+                    ),
                 )
             all_transactions.extend(transactions)
 
@@ -328,7 +336,12 @@ def _apply_earlier_history(
         elif earlier.entry_type == "mutation":
             record = earlier.record
             kind = record["mutation_type"]
-            if kind in {"account_updated", "account_hidden", "subaccounts_upserted"}:
+            if kind in {
+                "account_updated",
+                "account_hidden",
+                "subaccounts_upserted",
+                "warning_acknowledged",
+            }:
                 if str(record.get("entity_id", "")) == str(account_id):
                     _apply_mutation_entry(earlier, config, refs)
             elif kind == "transactions_stored":
@@ -439,9 +452,12 @@ def _apply_mutation_data(
     from penny.db import transaction
 
     with transaction() as conn:
-        if mutation_type in {"account_updated", "account_hidden", "subaccounts_upserted"} and (
-            _dormant(conn, int(entity_id), refs)
-        ):
+        if mutation_type in {
+            "account_updated",
+            "account_hidden",
+            "subaccounts_upserted",
+            "warning_acknowledged",
+        } and (_dormant(conn, int(entity_id), refs)):
             return
 
         if mutation_type == "account_created":
@@ -476,6 +492,13 @@ def _apply_mutation_data(
 
         if mutation_type == "account_hidden":
             _soft_delete_account_direct(conn, int(entity_id), updated_at=timestamp)
+            return
+
+        if mutation_type == "warning_acknowledged":
+            conn.execute(
+                "INSERT OR IGNORE INTO acknowledged_warnings (account_id, warning_id) VALUES (?, ?)",
+                (int(entity_id), payload["warning_id"]),
+            )
             return
 
         if mutation_type == "subaccounts_upserted":

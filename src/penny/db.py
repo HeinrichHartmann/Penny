@@ -103,7 +103,17 @@ class Database:
                 CREATE TABLE IF NOT EXISTS account_exports (
                     account_id INTEGER NOT NULL REFERENCES accounts(id),
                     export_date TEXT NOT NULL,
+                    start_date TEXT,
+                    end_date TEXT,
+                    declared INTEGER NOT NULL DEFAULT 0,
                     ledger_sequence INTEGER
+                );
+
+                -- Warnings the user has seen and dismissed (vault: warning_acknowledged).
+                CREATE TABLE IF NOT EXISTS acknowledged_warnings (
+                    account_id INTEGER NOT NULL REFERENCES accounts(id),
+                    warning_id TEXT NOT NULL,
+                    UNIQUE(account_id, warning_id)
                 );
 
                 -- Per-subaccount balances read from bank exports. Several files of one

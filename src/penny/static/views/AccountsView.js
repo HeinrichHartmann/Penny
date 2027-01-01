@@ -262,6 +262,17 @@ export const AccountsView = {
                 {{ formatCurrency(acc.estimated_balance_cents) }}
               </div>
               <div class="acct-total acct-muted" v-else>No balance</div>
+              <details class="acct-menu">
+                <summary aria-label="Account actions">⋯</summary>
+                <div class="acct-menu-items">
+                  <button class="link" @click="startEditingAccount(acc)">Edit details</button>
+                  <button class="link" @click="startRecordingBalance(acc)">Record balance</button>
+                  <button v-if="!acc.hidden" class="link danger" @click="hideAccount(acc.id)">Archive account</button>
+                  <p class="acct-muted">{{ acc.balance_snapshot_count }} balance snapshots</p>
+                  <p v-if="acc.holder" class="acct-muted">{{ acc.holder }}</p>
+                  <p v-if="acc.notes" class="acct-muted"><em>{{ acc.notes }}</em></p>
+                </div>
+              </details>
             </div>
 
             <ul v-if="acc.subaccount_balances?.length > 1" class="acct-lines">
@@ -275,18 +286,16 @@ export const AccountsView = {
               <span v-if="acc.up_to_date_as_of">As of {{ formatDate(acc.up_to_date_as_of) }}</span>
               <span v-else>Never imported</span>
               <span>· {{ acc.transaction_count.toLocaleString('de-DE') }} transactions</span>
-              <details class="acct-menu">
-                <summary aria-label="Account actions">⋯</summary>
-                <div class="acct-menu-items">
-                  <button class="link" @click="startEditingAccount(acc)">Edit details</button>
-                  <button class="link" @click="startRecordingBalance(acc)">Record balance</button>
-                  <button v-if="!acc.hidden" class="link danger" @click="hideAccount(acc.id)">Archive account</button>
-                  <p class="acct-muted">{{ acc.balance_snapshot_count }} balance snapshots</p>
-                  <p v-if="acc.holder" class="acct-muted">{{ acc.holder }}</p>
-                  <p v-if="acc.notes" class="acct-muted"><em>{{ acc.notes }}</em></p>
-                </div>
-              </details>
             </div>
+
+            <ul v-if="acc.warnings?.length" class="acct-warnings">
+              <li v-for="w in acc.warnings" :key="w.id" :class="'acct-warning ' + w.kind">
+                <span aria-hidden="true">⚠</span>
+                <span class="acct-warning-text">{{ w.message }}</span>
+                <button class="acct-warning-dismiss" :aria-label="'Dismiss: ' + w.message"
+                  @click="actions.acknowledgeWarning(acc.id, w.id)">✕</button>
+              </li>
+            </ul>
           </div>
         </div>
       </div>

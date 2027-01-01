@@ -108,6 +108,18 @@ def _get_up_to_date_as_of(account_id: int) -> str | None:
     return row[0] if row and row[0] else None
 
 
+def _get_warnings(account_id: int) -> list[dict]:
+    from dataclasses import asdict
+
+    from penny.coverage import account_warnings
+
+    conn = get_db()
+    try:
+        return [asdict(w) for w in account_warnings(conn, account_id)]
+    finally:
+        conn.close()
+
+
 def _get_last_transaction_date(account_id: int) -> str | None:
     """Get the date of the most recent transaction for an account."""
     conn = get_db()
@@ -145,6 +157,7 @@ def _account_to_dict(
         "subaccounts": list(account.subaccounts.keys()),
         "subaccount_balances": _get_subaccount_balances(account.id),
         "up_to_date_as_of": _get_up_to_date_as_of(account.id),
+        "warnings": _get_warnings(account.id),
         "transaction_count": transaction_count,
         "last_transaction_date": last_transaction_date,
         "label": account.display_name or f"{account.bank} #{account.id}",
@@ -256,6 +269,15 @@ async def delete_account(account_id: int):
         raise HTTPException(status_code=404, detail=f"Account {account_id} not found")
 
     return {"status": "deleted", "account_id": account_id}
+
+
+@router.post("/{account_id}/warnings/{warning_id}/acknowledge")
+async def acknowledge_account_warning(account_id: int, warning_id: str):
+    """Dismiss a data warning for good (stored in the vault)."""
+    from penny.vault.writes import acknowledge_warning
+
+    acknowledge_warning(account_id, warning_id)
+    return {"status": "acknowledged", "account_id": account_id, "warning_id": warning_id}
 
 
 @router.post("/{account_id}/balance")

@@ -89,6 +89,20 @@ class ComdirectBank(BankModule):
         match = re.search(r"_(\d{8})-\d{4}", source.filename)
         return datetime.strptime(match.group(1), "%Y%m%d").date() if match else None
 
+    def covered_range(self, source: CsvSource):
+        """From the section header: "Zeitraum: 01.01.2026 - 01.01.2027" or "180 Tage"."""
+        from datetime import timedelta
+
+        export_day = self.export_date(source)
+        explicit = re.search(r"Zeitraum: (\d\d\.\d\d\.\d{4}) - (\d\d\.\d\d\.\d{4})", source.text)
+        if explicit:
+            start, end = (datetime.strptime(g, "%d.%m.%Y").date() for g in explicit.groups())
+            return start, end, True
+        relative = re.search(r"Zeitraum: (\d+) Tage", source.text)
+        if relative and export_day is not None:
+            return export_day - timedelta(days=int(relative.group(1))), export_day, True
+        return super().covered_range(source)
+
     def extract_balances(self, source: CsvSource) -> list[BalanceSnapshot]:
         """Extract one closing balance per subaccount section.
 

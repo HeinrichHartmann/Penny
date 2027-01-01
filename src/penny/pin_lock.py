@@ -42,21 +42,47 @@ def _token(pin: str) -> str:
 
 
 def _page(message: str = "", status_code: int = 200) -> HTMLResponse:
-    note = f'<p class="note">{message}</p>' if message else ""
+    """A phone-style keypad; it submits by itself once the PIN has enough digits."""
+    length = len(current_pin() or "") or 6
+    note = f'<p class="note">{message}</p>' if message else '<p class="note">&nbsp;</p>'
+    keys = "".join(
+        f'<button type="button" class="key" data-d="{d}">{d}</button>' for d in "123456789"
+    )
     return HTMLResponse(
         f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Penny</title><style>
-body{{font-family:-apple-system,system-ui,sans-serif;display:flex;min-height:100vh;
-margin:0;align-items:center;justify-content:center;background:#F7F7F4;color:#202824}}
-form{{display:flex;flex-direction:column;gap:12px;width:min(80vw,280px)}}
-input{{font-size:28px;letter-spacing:8px;text-align:center;padding:12px;
-border:1px solid #E5E7E2;border-radius:10px}}
-button{{font-size:18px;padding:12px;border:0;border-radius:10px;background:#204E40;color:#fff}}
-.note{{color:#A05240;text-align:center;margin:0}}</style></head>
-<body><form method="post" action="{UNLOCK_PATH}"><h1>Penny</h1>{note}
-<input name="pin" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*"
- autofocus aria-label="PIN"><button type="submit">Unlock</button></form></body></html>""",
+body{{font-family:-apple-system,system-ui,sans-serif;display:flex;min-height:100vh;margin:0;
+align-items:center;justify-content:center;background:#F7F7F4;color:#202824;
+-webkit-user-select:none;user-select:none}}
+main{{display:flex;flex-direction:column;align-items:center;gap:18px}}
+h1{{font-family:Georgia,serif;margin:0;font-size:32px}}
+.dots{{display:flex;gap:16px;height:16px}}
+.dot{{width:14px;height:14px;border-radius:50%;border:1.5px solid #204E40}}
+.dot.on{{background:#204E40}}
+.pad{{display:grid;grid-template-columns:repeat(3,76px);gap:16px 24px}}
+.key{{width:76px;height:76px;border-radius:50%;border:0;background:#E9ECE7;color:#202824;
+font-size:30px;font-weight:400;-webkit-tap-highlight-color:transparent}}
+.key:active{{background:#C9D3CB}}
+.key.ghost{{background:none;font-size:16px;color:#68716C}}
+.note{{color:#A05240;margin:0;min-height:1.2em}}
+</style></head><body><main>
+<h1>Penny</h1>{note}
+<div class="dots" aria-hidden="true">{"".join('<span class="dot"></span>' for _ in range(length))}</div>
+<form method="post" action="{UNLOCK_PATH}" id="f">
+<input type="hidden" name="pin" id="pin">
+<div class="pad">{keys}<span></span><button type="button" class="key" data-d="0">0</button>
+<button type="button" class="key ghost" id="del" aria-label="Delete">⌫</button></div>
+<noscript><input name="pin" inputmode="numeric"><button>Unlock</button></noscript>
+</form></main><script>
+const n={length},pin=document.getElementById('pin'),dots=[...document.querySelectorAll('.dot')];
+const show=()=>dots.forEach((d,i)=>d.classList.toggle('on',i<pin.value.length));
+document.querySelectorAll('.key[data-d]').forEach(k=>k.addEventListener('click',()=>{{
+  if(pin.value.length>=n)return; pin.value+=k.dataset.d; show();
+  if(pin.value.length===n)setTimeout(()=>document.getElementById('f').submit(),120);
+}}));
+document.getElementById('del').addEventListener('click',()=>{{pin.value=pin.value.slice(0,-1);show();}});
+</script></body></html>""",
         status_code=status_code,
     )
 

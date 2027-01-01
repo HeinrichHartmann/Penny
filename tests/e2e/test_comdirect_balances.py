@@ -271,3 +271,36 @@ def test_an_export_without_rows_still_moves_the_as_of_date(client):
     (account,) = client.get("/api/accounts").json()["accounts"]
     assert account["up_to_date_as_of"] == quiet.isoformat()
     assert account["transaction_count"] == 2
+
+
+def test_a_gap_between_exports_is_warned_and_can_be_dismissed_for_good(client):
+    bank = FakeComdirect()
+    bank.book("giro", bank.start, -100)
+    bank.book("visa", bank.start, -100)
+    january = bank.start + timedelta(days=30)
+    for name, content in bank.export(january):
+        upload(client, name, content)
+    march, april = date(2026, 3, 1), date(2026, 4, 1)
+    for name, content in bank.export(april, since=march):  # February never exported
+        upload(client, name, content)
+
+    (account,) = client.get("/api/accounts").json()["accounts"]
+    gaps = [w for w in account["warnings"] if w["kind"] == "gap"]
+    assert [(w["start"], w["end"]) for w in gaps] == [("2026-02-01", "2026-02-28")]
+
+    wid = gaps[0]["id"]
+    assert client.post(f"/api/accounts/{account['id']}/warnings/{wid}/acknowledge").is_success
+    assert client.post("/api/rebuild").is_success  # dismissal lives in the vault
+    (account,) = client.get("/api/accounts").json()["accounts"]
+    assert all(w["id"] != wid for w in account["warnings"])
+
+
+def test_contiguous_exports_have_no_gap_warning(client):
+    bank = busy_bank(days=60)
+    for day, since in [(20, None), (40, 18), (60, 39)]:
+        export_day = bank.start + timedelta(days=day)
+        start = bank.start + timedelta(days=since) if since else None
+        for name, content in bank.export(export_day, since=start):
+            upload(client, name, content)
+    (account,) = client.get("/api/accounts").json()["accounts"]
+    assert [w for w in account["warnings"] if w["kind"] != "stale"] == []

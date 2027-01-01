@@ -141,6 +141,21 @@ def hide_account(account_id: int, config: VaultConfig | None = None) -> bool:
     return account is not None and account.hidden
 
 
+def acknowledge_warning(
+    account_id: int, warning_id: str, config: VaultConfig | None = None
+) -> None:
+    """Record that the user has seen a data warning and does not want it again."""
+    cfg = config or VaultConfig()
+    seq = _append_mutation(
+        cfg,
+        "warning_acknowledged",
+        entity_type="account",
+        entity_id=account_id,
+        payload={"warning_id": warning_id},
+    )
+    _apply_mutations(cfg, upto_seq=seq)
+
+
 def upsert_subaccounts(
     account_id: int,
     subaccount_types: list[str],

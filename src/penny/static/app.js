@@ -691,6 +691,15 @@ createApp({
       await rehydrateAppState({ preserveRulesDraft: true });
     };
 
+    const acknowledgeWarning = async (accountId, warningId) => {
+      const response = await fetch(
+        `/api/accounts/${accountId}/warnings/${encodeURIComponent(warningId)}/acknowledge`,
+        { method: 'POST' },
+      );
+      if (!response.ok) throw new Error(await response.text());
+      await rehydrateAppState({ preserveRulesDraft: true });
+    };
+
     const updateRulesDraft = (value) => {
       rulesModel.content = value;
       rulesModel.saveMessage = null;
@@ -750,6 +759,7 @@ createApp({
       saveAccountMetadata,
       saveBalanceSnapshot,
       archiveAccount,
+      acknowledgeWarning,
     };
 
     const rulesViewActions = {

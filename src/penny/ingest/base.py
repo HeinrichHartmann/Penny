@@ -137,6 +137,20 @@ class BankModule(ABC):
         """
         return None
 
+    def covered_range(self, source: CsvSource) -> tuple[date, date, bool] | None:
+        """(first day, last day, declared) that this file covers.
+
+        ``declared`` is True when the bank states the range in the file; otherwise
+        the range is inferred from the earliest row up to the export date, which
+        cannot tell a gap from a quiet period.
+        """
+        end = self.export_date(source)
+        if end is None:
+            return None
+        rows = self.parse(source, account_id=0)
+        start = min((tx.date for tx in rows), default=end)
+        return start, end, False
+
     def extract_balances(self, source: CsvSource) -> list[BalanceSnapshot]:
         """Extract balance snapshots from CSV.
 
