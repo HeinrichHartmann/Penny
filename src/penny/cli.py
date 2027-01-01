@@ -564,8 +564,21 @@ def import_csv(csv_file: Path, csv_type: str | None, dry_run: bool):
 @main.command("serve")
 @click.option("--host", default="127.0.0.1", show_default=True, help="Bind host")
 @click.option("--port", default=8000, show_default=True, type=int, help="Bind port")
-def serve(host: str, port: int):
+@click.option(
+    "--pin",
+    help="Require this PIN once per browser (or 'auto' to generate one). "
+    "Default: the PENNY_PIN environment variable, if set.",
+)
+def serve(host: str, port: int, pin: str | None):
     """Start the Penny web server."""
+    import os
+
+    from penny.pin_lock import ENV_VAR, generate_pin
+
+    if pin:
+        os.environ[ENV_VAR] = generate_pin() if pin == "auto" else pin
+    if os.environ.get(ENV_VAR):
+        click.echo(f"Penny PIN: {os.environ[ENV_VAR]}")
 
     run_server(host=host, port=port)
 

@@ -22,22 +22,11 @@ app = FastAPI(title="Penny", lifespan=lifespan)
 
 
 @app.middleware("http")
-async def tailscale_user_check(request, call_next):
-    """Optional accidental-read guard for access through `tailscale serve`.
+async def pin_lock_middleware(request, call_next):
+    """With PENNY_PIN set, require the unlock cookie (see penny.pin_lock)."""
+    from penny.pin_lock import pin_lock
 
-    With PENNY_ALLOWED_USERS set (comma-separated Tailscale logins), a request is
-    served only if `tailscale serve` identified its sender as one of them. This is
-    a guard against guests on the tailnet, not against anyone on this machine:
-    keep Penny bound to 127.0.0.1 behind `tailscale serve`.
-    """
-    import os
-
-    from fastapi.responses import PlainTextResponse
-
-    allowed = {u.strip() for u in os.environ.get("PENNY_ALLOWED_USERS", "").split(",") if u.strip()}
-    if allowed and request.headers.get("tailscale-user-login") not in allowed:
-        return PlainTextResponse("Not available.", status_code=403)
-    return await call_next(request)
+    return await pin_lock(request, call_next)
 
 
 # Frontend paths
