@@ -55,19 +55,25 @@ def _page(message: str = "", status_code: int = 200) -> HTMLResponse:
 body{{font-family:-apple-system,system-ui,sans-serif;display:flex;min-height:100vh;margin:0;
 align-items:center;justify-content:center;background:#F7F7F4;color:#202824;
 -webkit-user-select:none;user-select:none}}
+.card{{background:#fff;border:1px solid #E5E7E2;border-radius:18px;padding:32px 28px 28px;
+box-shadow:0 1px 2px rgba(32,40,36,.05),0 8px 24px rgba(32,40,36,.06)}}
 main{{display:flex;flex-direction:column;align-items:center;gap:18px}}
-h1{{font-family:Georgia,serif;margin:0;font-size:32px}}
-.dots{{display:flex;gap:16px;height:16px}}
-.dot{{width:14px;height:14px;border-radius:50%;border:1.5px solid #204E40}}
+.mark{{width:44px;height:44px;border-radius:50%;background:#204E40;color:#fff;display:flex;
+align-items:center;justify-content:center;font-family:Georgia,serif;font-size:24px;font-weight:600}}
+h1{{font-family:"Source Serif 4",Georgia,serif;margin:-6px 0 0;font-size:28px;font-weight:600}}
+.sub{{margin:-12px 0 4px;color:#626C66;font-size:14px}}
+.dots{{display:flex;gap:14px;height:14px;margin-bottom:6px}}
+.dot{{width:12px;height:12px;border-radius:50%;border:1.5px solid #204E40;transition:background .1s}}
 .dot.on{{background:#204E40}}
-.pad{{display:grid;grid-template-columns:repeat(3,76px);gap:16px 24px}}
-.key{{width:76px;height:76px;border-radius:50%;border:0;background:#E9ECE7;color:#202824;
-font-size:30px;font-weight:400;-webkit-tap-highlight-color:transparent}}
-.key:active{{background:#C9D3CB}}
-.key.ghost{{background:none;font-size:16px;color:#68716C}}
+.pad{{display:grid;grid-template-columns:repeat(3,72px);gap:12px 16px}}
+.key{{width:72px;height:64px;border-radius:14px;border:1px solid #E5E7E2;background:#F7F7F4;color:#204E40;
+font-size:26px;font-weight:500;font-variant-numeric:tabular-nums;font-family:inherit;
+-webkit-tap-highlight-color:transparent}}
+.key:active{{background:#E6EEE8;border-color:#B4CABC}}
+.key.ghost{{background:none;border:0;font-size:18px;color:#626C66}}
 .note{{color:#A05240;margin:0;min-height:1.2em}}
-</style></head><body><main>
-<h1>Penny</h1>{note}
+</style></head><body><main class="card">
+<div class="mark">P</div><h1>Penny</h1><p class="sub">Enter PIN</p>{note}
 <div class="dots" aria-hidden="true">{"".join('<span class="dot"></span>' for _ in range(length))}</div>
 <form method="post" action="{UNLOCK_PATH}" id="f">
 <input type="hidden" name="pin" id="pin">

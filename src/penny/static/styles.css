@@ -1201,3 +1201,6 @@ tbody tr:last-child td { border-bottom: 0; }
 .acct-warning.possible_gap, .acct-warning.stale { background: #F1F1EC; color: var(--muted); }
 .acct-warning-text { flex: 1; }
 .acct-warning-dismiss { background: none; border: 0; padding: 0 2px; font-size: 0.9rem; line-height: 1.2; color: inherit; cursor: pointer; }
+
+.acct-tx-link { color: inherit; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; }
+.acct-tx-link:hover { color: var(--accent); text-decoration-color: var(--accent); }

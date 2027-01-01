@@ -52,7 +52,7 @@ def account_warnings(
                     Warning(
                         f"gap:{first}:{last}",
                         "gap",
-                        f"No data for {span}. Export that period to fill it.",
+                        f"No data for {span}.",
                         str(first),
                         str(last),
                     )
@@ -62,8 +62,7 @@ def account_warnings(
                     Warning(
                         f"gap:{first}:{last}",
                         "possible_gap",
-                        f"Possibly missing {span}, or no bookings then. "
-                        "Export that period to be sure.",
+                        f"Possible gap {span}.",
                         str(first),
                         str(last),
                     )
@@ -75,8 +74,7 @@ def account_warnings(
             Warning(
                 f"stale:{covered_until}",
                 "stale",
-                f"No export since {_fmt(covered_until)}. "
-                f"Export from {_fmt(covered_until)} to today.",
+                f"No data since {_fmt(covered_until)}.",
                 str(covered_until),
                 None,
             )

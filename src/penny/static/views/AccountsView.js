@@ -285,7 +285,7 @@ export const AccountsView = {
             <div class="acct-foot">
               <span v-if="acc.up_to_date_as_of">As of {{ formatDate(acc.up_to_date_as_of) }}</span>
               <span v-else>Never imported</span>
-              <span>· {{ acc.transaction_count.toLocaleString('de-DE') }} transactions</span>
+              <span>· <a href="#" class="acct-tx-link" @click.prevent="actions.showAccountTransactions(acc.id)">{{ acc.transaction_count.toLocaleString('de-DE') }} transactions</a></span>
             </div>
 
             <ul v-if="acc.warnings?.length" class="acct-warnings">

@@ -760,6 +760,10 @@ createApp({
       saveBalanceSnapshot,
       archiveAccount,
       acknowledgeWarning,
+      showAccountTransactions: (accountId) => {
+        applyAccountFilter(accountId);
+        view.value = 'transactions';
+      },
     };
 
     const rulesViewActions = {
