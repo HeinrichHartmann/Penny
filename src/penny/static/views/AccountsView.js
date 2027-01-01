@@ -120,7 +120,7 @@ export const AccountsView = {
         <div v-for="acc in model.accounts" :key="acc.id"
           :class="['panel', 'account-card', filters.accounts.includes(acc.id) ? 'active' : 'inactive']"
           :style="{
-            padding: '24px',
+            padding: '16px 18px',
             transition: 'all 0.2s',
             opacity: acc.hidden ? 0.6 : 1,
             border: acc.hidden ? '2px dashed var(--muted)' : ''
@@ -235,11 +235,11 @@ export const AccountsView = {
             </div>
           </div>
 
-          <div v-else>
-            <div style="display: flex; align-items: flex-start; gap: 16px; margin-bottom: 16px;">
+          <div v-else class="acct">
+            <div class="acct-head">
               <button
                 class="account-toggle"
-                :aria-label="'Include ' + (acc.display_name || acc.bank + ' #' + acc.id)"
+                :aria-label="'Include ' + acc.label"
                 :aria-pressed="filters.accounts.includes(acc.id)"
                 @click="toggleAccount(acc.id)"
               >
@@ -248,70 +248,45 @@ export const AccountsView = {
                   <path d="M2 8h16M5 12h4"/>
                 </svg>
               </button>
-              <div style="flex: 1; min-width: 0;">
-                <div style="font-weight: 600; font-size: 1rem; margin-bottom: 4px; display: flex; align-items: center; gap: 8px;">
-                  <span
-                    @click="startEditingAccount(acc)"
-                    style="cursor: pointer; padding: 2px 4px; margin: -2px -4px; border-radius: 4px; transition: background 0.2s;"
-                    @mouseover="$event.target.style.background = '#f5f0e8'"
-                    @mouseout="$event.target.style.background = 'transparent'"
-                    title="Click to edit account name">
-                    {{ acc.display_name || acc.bank + ' #' + acc.id }}
-                  </span>
-                  <span v-if="acc.hidden" style="font-size: 0.7rem; padding: 2px 8px; background: var(--muted); color: white; border-radius: 4px;">ARCHIVED</span>
+              <div class="acct-title">
+                <div class="acct-name">
+                  {{ acc.label }}
+                  <span v-if="acc.hidden" class="acct-badge">Archived</span>
                 </div>
-                <div style="font-size: 0.8rem; color: var(--muted); margin-bottom: 4px;">
-                  {{ acc.bank }}
-                  <span v-if="acc.iban"> · {{ acc.iban.slice(-8) }}</span>
-                </div>
-                <div v-if="acc.holder" style="font-size: 0.75rem; color: var(--muted); margin-bottom: 4px;">
-                  {{ acc.holder }}
-                </div>
-                <div style="display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.8rem; color: var(--muted);">
-                  <span>{{ acc.transaction_count }} transactions</span>
-                  <span>{{ acc.balance_snapshot_count }} balance snapshots</span>
-                  <span v-if="acc.subaccounts?.length">
-                    {{ acc.subaccounts.join(', ') }}
-                  </span>
-                </div>
-                <div v-if="acc.estimated_balance_cents != null" style="margin-top: 12px;">
-                  <strong>Balance:</strong> {{ formatCurrency(acc.estimated_balance_cents) }}
-                  <span style="color: var(--muted); margin-left: 8px;">
-                    Data through {{ acc.estimated_balance_date }}
-                  </span>
-                  <div
-                    v-if="acc.subaccount_balances?.length > 1"
-                    style="display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 0.8rem; color: var(--muted); margin-top: 4px;"
-                  >
-                    <span v-for="sub in acc.subaccount_balances" :key="sub.type">
-                      {{ sub.type }} {{ formatCurrency(sub.estimated_balance_cents) }}
-                    </span>
-                  </div>
-                </div>
-                <div v-if="acc.notes" style="font-size: 0.75rem; color: var(--muted); margin-top: 8px; font-style: italic;">
-                  {{ acc.notes }}
+                <div class="acct-meta">
+                  {{ acc.bank }}<span v-if="acc.iban"> · {{ acc.iban.slice(-8) }}</span>
                 </div>
               </div>
+              <div class="acct-total" v-if="acc.estimated_balance_cents != null">
+                {{ formatCurrency(acc.estimated_balance_cents) }}
+              </div>
+              <div class="acct-total acct-muted" v-else>No balance</div>
             </div>
 
-            <div style="display: flex; gap: 8px; margin-top: 12px;">
-              <button
-                @click="startEditingAccount(acc)"
-                class="action">
-                Edit Metadata
-              </button>
-              <button
-                @click="startRecordingBalance(acc)"
-                class="action">
-                Record Balance
-              </button>
-            </div>
-            <div v-if="!acc.hidden" style="display: flex; gap: 8px; margin-top: 8px;">
-              <button
-                @click="hideAccount(acc.id)"
-                class="action">
-                Archive Account
-              </button>
+            <ul v-if="acc.subaccount_balances?.length > 1" class="acct-lines">
+              <li v-for="sub in acc.subaccount_balances" :key="sub.type">
+                <span class="acct-line-name">{{ sub.type }}</span>
+                <span class="acct-line-amount">{{ formatCurrency(sub.estimated_balance_cents) }}</span>
+              </li>
+            </ul>
+
+            <div class="acct-foot">
+              <span v-if="acc.last_import_date">Last import {{ acc.last_import_date }}</span>
+              <span v-else>Never imported</span>
+              <details class="acct-menu">
+                <summary aria-label="Account actions">⋯</summary>
+                <div class="acct-menu-items">
+                  <button class="link" @click="startEditingAccount(acc)">Edit details</button>
+                  <button class="link" @click="startRecordingBalance(acc)">Record balance</button>
+                  <button v-if="!acc.hidden" class="link danger" @click="hideAccount(acc.id)">Archive account</button>
+                  <p v-if="acc.estimated_balance_date" class="acct-muted">Data through {{ acc.estimated_balance_date }}</p>
+                  <p class="acct-muted">
+                    {{ acc.transaction_count }} transactions · {{ acc.balance_snapshot_count }} balance snapshots
+                  </p>
+                  <p v-if="acc.holder" class="acct-muted">{{ acc.holder }}</p>
+                  <p v-if="acc.notes" class="acct-muted"><em>{{ acc.notes }}</em></p>
+                </div>
+              </details>
             </div>
           </div>
         </div>
