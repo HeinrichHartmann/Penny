@@ -761,6 +761,11 @@ createApp({
       archiveAccount,
       acknowledgeWarning,
       showAccountTransactions: (accountId) => {
+        // The card counts all recorded transactions, so show all time.
+        filters.from = meta.min_date;
+        filters.to = meta.max_date;
+        selectedCategory.value = null;
+        searchQuery.value = '';
         applyAccountFilter(accountId);
         view.value = 'transactions';
       },
